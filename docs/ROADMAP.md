@@ -342,5 +342,13 @@
 2. 配置 `JWT_SECRET`、`PASSWORD_PEPPER`，执行 `pnpm db:migrate:remote` 与 `pnpm deploy`。
 3. 部署后按 `docs/testing/compatibility-matrix.md` 补测桌面端/扩展/移动端，并做生产冒烟与回滚演练。
 
-**后续功能（M5，按需）**
-附件（R2）、Sends、组织/集合、紧急访问、通知、SSO/WebAuthn 等。
+**后续改进计划（P0–P3，草案待审核）**
+- P0：API 严格对齐 Vaultwarden（无字段双写）、v2 密钥字段、真实客户端矩阵与契约测试。
+- P1：注册开关、CORS/IP/限流、部署/备份/回滚、secret 轮换、可观测性。
+- P2：账号生命周期、密码/KDF 请求对齐、cipher 扩展、2FA remember/email、邮件基础设施。
+- P3：附件（R2）、Sends、通知、Auth Requests、紧急访问。
+
+入口：[docs/improvements/README.md](improvements/README.md)。审核通过后再进入编码。
+
+**更后续（P4/P5，按需）**
+组织/集合、SSO/OIDC、WebAuthn、管理后台、事件审计；多数据库/Vaultwarden DB 直接兼容明确不建议。

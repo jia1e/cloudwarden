@@ -183,6 +183,7 @@ pnpm e2e:2fa    # 启用 TOTP + CLI 2FA 登录 + 恢复码清理
 ## 文档
 
 - [文档索引](docs/README.md)
+- [P0–P3 改进计划（草案待审）](docs/improvements/README.md)
 - [实现路线图](docs/ROADMAP.md)
 - [协议契约](docs/architecture/protocol.md)
 - [架构总览](docs/architecture/overview.md)
