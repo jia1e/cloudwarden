@@ -2,6 +2,7 @@ import type { UserRecord } from "./types";
 
 /** Hono 的绑定与变量类型。secrets 通过 wrangler secret 注入。 */
 export interface AppBindings extends CloudflareBindings {
+  ATTACHMENTS?: R2Bucket;
   JWT_SECRET: string;
   PASSWORD_PEPPER: string;
   JWT_SECRET_PREVIOUS?: string;
