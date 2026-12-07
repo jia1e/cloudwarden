@@ -1,0 +1,79 @@
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { postJson } from "./helpers/http";
+import { computeClientHash } from "./helpers/users";
+
+const KDF = { kdfType: 0, iterations: 100_000, memory: null, parallelism: null };
+
+async function sendVerification(email: string, name: string): Promise<string> {
+  const res = await postJson(
+    "/identity/accounts/register/send-verification-email",
+    { email, name },
+    { Accept: "application/json" }
+  );
+  expect(res.status).toBe(200);
+  const token = await res.json();
+  expect(typeof token).toBe("string");
+  return token as string;
+}
+
+describe("registration verification flow (iOS 2026.11+)", () => {
+  it("returns a token, verifies it, and finishes registration", async () => {
+    const email = "ios-flow@example.com";
+    const token = await sendVerification(email, "iOS User");
+    const hash = await computeClientHash(email, "password123", 100_000);
+
+    const clicked = await postJson("/identity/accounts/register/verification-email-clicked", {
+      email,
+      emailVerificationToken: token,
+    });
+    expect(clicked.status).toBe(200);
+
+    const res = await postJson("/identity/accounts/register/finish", {
+      email,
+      name: "iOS User",
+      emailVerificationToken: token,
+      masterPasswordAuthentication: { hash, salt: email, kdf: KDF },
+      masterPasswordUnlock: { key: "ios-key", salt: email, kdf: KDF },
+    });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ object: "register" });
+
+    const row = await env.DB.prepare(
+      "SELECT name, key, private_key, public_key FROM users WHERE email = ?"
+    )
+      .bind(email)
+      .first<Record<string, unknown>>();
+    expect(row?.name).toBe("iOS User");
+    expect(row?.key).toBe("ios-key");
+  });
+
+  it("rejects an invalid verification token", async () => {
+    const res = await postJson("/identity/accounts/register/finish", {
+      email: "ios-bad@example.com",
+      emailVerificationToken: "not-a-token",
+      masterPasswordAuthentication: {
+        hash: await computeClientHash("ios-bad@example.com", "password123", 100_000),
+        salt: "ios-bad@example.com",
+        kdf: KDF,
+      },
+      masterPasswordUnlock: { key: "k", salt: "ios-bad@example.com", kdf: KDF },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("keeps the legacy /api/accounts/register path working", async () => {
+    const email = "legacy-ios@example.com";
+    const hash = await computeClientHash(email, "password123", 100_000);
+    const res = await postJson("/api/accounts/register", {
+      email,
+      name: "Legacy",
+      masterPasswordHash: hash,
+      key: "legacy-key",
+      privateKey: "legacy-private",
+      publicKey: "legacy-public",
+      ...KDF,
+    });
+    expect(res.status).toBe(200);
+  });
+});

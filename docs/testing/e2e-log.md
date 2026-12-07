@@ -120,3 +120,11 @@ _待补充：TOTP 启用、CLI `--method 0` 登录、恢复码、限流。_
 - 邮件供应商未接入：邮箱验证/邮箱 2FA/邮箱变更/删号恢复为禁用态；Send 邮件 OTP 未实现。
 - 通知：未引入 Durable Object/WebSocket，`/notifications/*` 明确 501，客户端回退 sync。
 - 依赖审计：当前 npm 镜像无 audit endpoint，未执行。
+
+## 2026-12-08 iOS 2026.11 注册流程修复
+
+- 现象：iOS 客户端创建账号时请求 `POST /identity/accounts/register/send-verification-email` 返回 404。
+- 原因：服务端只实现了旧注册路径，缺少 Vaultwarden 新版注册三段流程。
+- 修复：新增 `send-verification-email`（未配置邮件时直接返回 JSON token）、`verification-email-clicked`、`register/finish`；`register` 接受并校验 `emailVerificationToken`。
+- 生产验证：`send` 返回 token → `verification-email-clicked` 200 → `finish` 200 `{object:"register"}`；测试用户已清理。
+- 自动测试：`tests/p0-register-flow.spec.ts` 3 例；全量 180 例通过。

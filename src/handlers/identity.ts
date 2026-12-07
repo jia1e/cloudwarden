@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
 import { hashPasswordForStorage, hmacSha256 } from "../lib/crypto";
-import { signAccessToken } from "../lib/jwt";
+import { signAccessToken, verifyAccessToken } from "../lib/jwt";
 import { isSignupAllowed } from "../lib/config";
 import { buildTokenResponse } from "../lib/token-response";
 import { parseJson } from "../lib/validation";
@@ -648,6 +648,61 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
   };
 }
 
+
+const registerEmailSchema = z.object({
+  email: z.string().trim().min(1).transform((value) => value.toLowerCase()),
+  name: z.string().max(50).optional(),
+});
+
+/** POST /identity/accounts/register/send-verification-email */
+export async function sendRegisterVerificationEmail(c: Context<AppEnv>): Promise<Response> {
+  const limited = await enforceRateLimit(c, "register:ip", getClientIp(c));
+  if (limited) {
+    return limited;
+  }
+  const { email, name } = await parseJson(c, registerEmailSchema);
+  if (!isSignupAllowed(c.env, email)) {
+    throw ApiError.badRequest("Registration not allowed or user already exists");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const token = await signAccessToken(
+    {
+      sub: email,
+      iat: now,
+      nbf: now,
+      exp: now + 30 * 60,
+      name: name ?? "",
+      email_verified: true,
+      verified: true,
+    },
+    c.env.JWT_SECRET,
+    `${new URL(c.req.url).origin}|register`
+  );
+
+  // 未配置邮件时，Vaultwarden 直接把 token 返回给客户端；客户端随后调用
+  // /identity/accounts/register/finish。配置邮件后应改为 204 + 邮件发送。
+  const accept = c.req.header("Accept") ?? "";
+  if (accept.includes("application/json")) {
+    return c.json(token);
+  }
+  return c.text(token);
+}
+
+/** POST /identity/accounts/register/verification-email-clicked */
+export async function registerVerificationEmailClicked(c: Context<AppEnv>): Promise<Response> {
+  const body = await readRequestBody(c);
+  const email = normalizeEmail(pickString(body, "email") ?? "");
+  const token = pickString(body, "emailVerificationToken", "email_verification_token");
+  if (!email || !token) {
+    throw ApiError.badRequest("Invalid verification token");
+  }
+  const claims = await verifyAccessToken(token, c.env.JWT_SECRET);
+  if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
+    throw ApiError.badRequest("Expired link. Please restart registration or try logging in. You may already have an account");
+  }
+  return c.json({});
+}
+
 export async function register(c: Context<AppEnv>): Promise<Response> {
   const body = await readRequestBody(c);
 
@@ -660,7 +715,23 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
     throw ApiError.badRequest("Invalid email");
   }
 
-  const name = pickString(body, "name") ?? "";
+  let name = pickString(body, "name") ?? "";
+  const verificationToken = pickString(
+    body,
+    "emailVerificationToken",
+    "email_verification_token"
+  );
+  if (verificationToken !== undefined) {
+    const claims = await verifyAccessToken(verificationToken, c.env.JWT_SECRET);
+    if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
+      throw ApiError.badRequest(
+        "Expired link. Please restart registration or try logging in. You may already have an account"
+      );
+    }
+    if (!name && typeof claims.name === "string") {
+      name = claims.name;
+    }
+  }
   if (name.length > 50) {
     throw ApiError.badRequest("Name must be 50 characters or less");
   }
