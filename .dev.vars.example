@@ -1,0 +1,7 @@
+# Copy to `.dev.vars` for local development:
+#   cp .dev.vars.example .dev.vars
+#
+# Phase 1 (identity) will require a JWT signing secret. Generate one with:
+#   openssl rand -hex 32
+#
+# JWT_SECRET=replace-with-a-random-32-byte-hex-string
