@@ -73,6 +73,7 @@ const RATE_LIMIT_DEFAULTS: Record<string, RateLimitConfig> = {
   "prelogin:ip": { limit: 60, windowSeconds: 300 },
   "register:ip": { limit: 5, windowSeconds: 3600 },
   "2fa:user": { limit: 10, windowSeconds: 300 },
+  "send-access:ip": { limit: 30, windowSeconds: 300 },
 };
 
 const RATE_LIMIT_ENV: Record<string, keyof Env> = {
@@ -81,6 +82,7 @@ const RATE_LIMIT_ENV: Record<string, keyof Env> = {
   "prelogin:ip": "RATE_LIMIT_PRELOGIN_IP",
   "register:ip": "RATE_LIMIT_REGISTER_IP",
   "2fa:user": "RATE_LIMIT_2FA_USER",
+  "send-access:ip": "RATE_LIMIT_SEND_ACCESS_IP",
 };
 
 export function rateLimitConfig(env: Env, bucket: string): RateLimitConfig {

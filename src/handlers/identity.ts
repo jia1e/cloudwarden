@@ -8,6 +8,7 @@ import { isSignupAllowed } from "../lib/config";
 import { buildTokenResponse } from "../lib/token-response";
 import { parseJson } from "../lib/validation";
 import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
+import { issueSendAccessToken } from "./sends";
 import { getDb } from "../services/db";
 import { verifyPasswordWithRotation } from "../services/password-rotation";
 import {
@@ -119,6 +120,10 @@ function normalizeTokenRequest(body: Record<string, unknown>): TokenRequest {
     twoFactorToken: pickString(body, "twoFactorToken", "two_factor_token"),
     twoFactorRemember: pickNumber(body, "twoFactorRemember", "two_factor_remember"),
     refreshToken: pickString(body, "refresh_token", "refreshToken"),
+    sendId: pickString(body, "send_id", "sendId", "access_id", "accessId"),
+    passwordHashB64: pickString(body, "password_hash_b64", "passwordHashB64"),
+    email: pickString(body, "email"),
+    otp: pickString(body, "otp"),
   };
 }
 
@@ -472,6 +477,16 @@ export async function token(c: Context<AppEnv>): Promise<Response> {
       return await passwordLogin(c, request);
     case "refresh_token":
       return await refreshLogin(c, request);
+    case "send_access": {
+      if (!request.clientId) {
+        throw ApiError.badRequest("client_id cannot be blank");
+      }
+      const accessId = request.sendId;
+      if (!accessId) {
+        throw ApiError.badRequest("send_id cannot be blank");
+      }
+      return await issueSendAccessToken(c, accessId, request.passwordHashB64 ?? null);
+    }
     default:
       return c.json({ error: "unsupported grant_type" }, 400);
   }

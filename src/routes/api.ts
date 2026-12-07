@@ -7,6 +7,7 @@ import { SERVER_VERSION } from "../lib/version";
 import { accountRoutes } from "./account";
 import { accountSecurityRoutes } from "./account-security";
 import { deviceRoutes } from "./devices";
+import { fileRoutes } from "./files";
 import { twoFactorRoutes } from "./two-factor";
 import { vaultRoutes } from "./vault";
 
@@ -27,3 +28,4 @@ apiRoutes.route("/", deviceRoutes);
 apiRoutes.route("/", vaultRoutes);
 apiRoutes.route("/", accountSecurityRoutes);
 apiRoutes.route("/", twoFactorRoutes);
+apiRoutes.route("/", fileRoutes);

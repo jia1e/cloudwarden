@@ -4,8 +4,10 @@ import type { AppEnv } from "../env";
 import { formatDateRequired } from "../lib/dates";
 import { ApiError } from "../lib/errors";
 import { parseJson } from "../lib/validation";
+import { deleteAttachmentsForUser } from "../services/attachments";
 import { getDb } from "../services/db";
 import { verifyPasswordWithRotation } from "../services/password-rotation";
+import { deleteSendObjectsForUser } from "../services/sends";
 import { revokeAllSessions } from "../services/sessions";
 import { findSignatureKeyPair, toProfileJson } from "../services/users";
 
@@ -89,10 +91,16 @@ export async function deleteAccount(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("userRecord");
   const db = getDb(c);
 
+  // 先清理 R2 对象；失败则中止删除，避免账户消失后留下无法定位的 orphan。
+  await deleteAttachmentsForUser(c.env.ATTACHMENTS, db, user.uuid);
+  await deleteSendObjectsForUser(c.env.ATTACHMENTS, user.uuid);
+
   await revokeAllSessions(db, user.uuid);
   await db.batch([
+    db.prepare("DELETE FROM attachments WHERE cipher_uuid IN (SELECT uuid FROM ciphers WHERE user_uuid = ?)").bind(user.uuid),
     db.prepare("DELETE FROM folders_ciphers WHERE cipher_uuid IN (SELECT uuid FROM ciphers WHERE user_uuid = ?)").bind(user.uuid),
     db.prepare("DELETE FROM ciphers WHERE user_uuid = ?").bind(user.uuid),
+    db.prepare("DELETE FROM sends WHERE user_uuid = ?").bind(user.uuid),
     db.prepare("DELETE FROM folders WHERE user_uuid = ?").bind(user.uuid),
     db.prepare("DELETE FROM twofactor WHERE user_uuid = ?").bind(user.uuid),
     db.prepare("DELETE FROM twofactor_incomplete WHERE user_uuid = ?").bind(user.uuid),

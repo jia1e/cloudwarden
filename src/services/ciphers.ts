@@ -241,8 +241,14 @@ function normalizeLogin(data: Record<string, unknown>): Record<string, unknown> 
   return value;
 }
 
-/** cipher 响应（Vaultwarden cipherDetails，lowercase）。 */
-export function toCipherJson(row: CipherRow): Record<string, unknown> {
+/**
+ * cipher 响应（Vaultwarden cipherDetails，lowercase）。
+ * attachments 为空时按 Vaultwarden 返回 null；非空时由调用方提供已序列化数组。
+ */
+export function toCipherJson(
+  row: CipherRow,
+  attachments: Record<string, unknown>[] | null = null
+): Record<string, unknown> {
   const data = parseJsonObject(row.data);
   const field = cipherTypeKey(row.type);
   const blob = isBlobData(row.data);
@@ -278,7 +284,7 @@ export function toCipherJson(row: CipherRow): Record<string, unknown> {
     reprompt: row.reprompt,
     organizationId: null,
     key: row.key,
-    attachments: null,
+    attachments,
     organizationUseTotp: true,
     collectionIds: [],
     name: blob ? null : row.name,
@@ -540,7 +546,7 @@ export async function restoreCipherRow(
   return { ...existing, deleted_at: null, updated_at: now };
 }
 
-/** 永久删除：清理 folders_ciphers 后删除 cipher。 */
+/** 永久删除：清理 folders_ciphers、attachments 元数据后删除 cipher。 */
 export async function deleteCipherRow(
   db: D1Database,
   userUuid: string,
@@ -554,6 +560,7 @@ export async function deleteCipherRow(
             AND EXISTS (SELECT 1 FROM ciphers WHERE uuid = ? AND user_uuid = ?)`
       )
       .bind(cipherUuid, cipherUuid, userUuid),
+    db.prepare("DELETE FROM attachments WHERE cipher_uuid = ?").bind(cipherUuid),
     db
       .prepare("DELETE FROM ciphers WHERE uuid = ? AND user_uuid = ?")
       .bind(cipherUuid, userUuid),
@@ -712,6 +719,7 @@ export async function restoreCipherRows(
 /** 永久清空当前用户回收站（Vaultwarden `/ciphers/purge` 语义）。 */
 export async function purgeUserVault(db: D1Database, userUuid: string): Promise<void> {
   await db.batch([
+    db.prepare("DELETE FROM attachments WHERE cipher_uuid IN (SELECT uuid FROM ciphers WHERE user_uuid = ?)").bind(userUuid),
     db.prepare("DELETE FROM folders_ciphers WHERE cipher_uuid IN (SELECT uuid FROM ciphers WHERE user_uuid = ?)").bind(userUuid),
     db.prepare("DELETE FROM ciphers WHERE user_uuid = ?").bind(userUuid),
     db.prepare("DELETE FROM folders WHERE user_uuid = ?").bind(userUuid),

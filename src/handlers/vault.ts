@@ -3,9 +3,11 @@ import { z } from "zod";
 import type { AppEnv } from "../env";
 import { buildSyncUserDecryption } from "../lib/account-keys";
 import { parseJson } from "../lib/validation";
+import { attachmentsJsonByCipher } from "../services/attachments";
 import { getDb } from "../services/db";
 import { listCipherRows, toCipherJson } from "../services/ciphers";
 import { listFoldersForUser, toFolderJson } from "../services/folders";
+import { listSendRows, toSendJson } from "../services/sends";
 import { isTwoFactorEnabled } from "../services/twofactor";
 import { findSignatureKeyPair, toProfileJson } from "../services/users";
 
@@ -23,6 +25,13 @@ export async function getSync(c: Context<AppEnv>): Promise<Response> {
   const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
   const ciphers = await listCipherRows(db, user.uuid);
   const folders = await listFoldersForUser(db, user.uuid);
+  // 附件按 cipher 批量查询，避免 sync 的 N+1。
+  const attachments = await attachmentsJsonByCipher(
+    db,
+    ciphers.map((cipher) => cipher.uuid),
+    new URL(c.req.url).origin
+  );
+  const sends = await listSendRows(db, user.uuid);
 
   const excludeDomains = (c.req.query("excludeDomains") ?? "").toLowerCase() === "true";
 
@@ -32,11 +41,13 @@ export async function getSync(c: Context<AppEnv>): Promise<Response> {
     collections: [],
     policies: [],
     policiesNew: [],
-    ciphers: ciphers.map(toCipherJson),
+    ciphers: ciphers.map((cipher) =>
+      toCipherJson(cipher, attachments.get(cipher.uuid) ?? null)
+    ),
     domains: excludeDomains
       ? null
       : { equivalentDomains: [], globalEquivalentDomains: [], object: "domains" },
-    sends: [],
+    sends: sends.map(toSendJson),
     userDecryption: buildSyncUserDecryption(user),
     object: "sync",
   });
