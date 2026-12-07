@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
 import { getDb } from "../services/db";
+import { rateLimitConfig } from "../lib/config";
 import { consumeRateLimitBucket, type RateLimitBucket } from "../services/rate-limit";
 
 /**
@@ -23,7 +24,13 @@ export async function enforceRateLimit(
   bucket: RateLimitBucket,
   value: string
 ): Promise<Response | null> {
-  const decision = await consumeRateLimitBucket(getDb(c), bucket, value);
+  const decision = await consumeRateLimitBucket(
+    getDb(c),
+    bucket,
+    value,
+    Date.now(),
+    rateLimitConfig(c.env, bucket)
+  );
   if (decision.allowed) {
     return null;
   }

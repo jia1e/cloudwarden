@@ -2,12 +2,14 @@ import type { Context } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
-import { hashPasswordForStorage, hmacSha256, verifyPasswordHash } from "../lib/crypto";
+import { hashPasswordForStorage, hmacSha256 } from "../lib/crypto";
 import { signAccessToken } from "../lib/jwt";
+import { isSignupAllowed } from "../lib/config";
 import { buildTokenResponse } from "../lib/token-response";
 import { parseJson } from "../lib/validation";
 import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
 import { getDb } from "../services/db";
+import { verifyPasswordWithRotation } from "../services/password-rotation";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   createSession,
@@ -16,7 +18,13 @@ import {
   randomToken,
   rotateSession,
 } from "../services/sessions";
-import { checkTwoFactorForLogin } from "../services/twofactor";
+import {
+  checkTwoFactorForLogin,
+  clearTwoFactorIncomplete,
+  issueRememberToken,
+  recordTwoFactorIncomplete,
+  REMEMBER_PROVIDER,
+} from "../services/twofactor";
 import {
   findSignatureKeyPair,
   findUserByEmail,
@@ -311,9 +319,7 @@ async function passwordLogin(
   const user = await findUserByEmail(db, username);
 
   // 用户不存在与密码错误返回同一消息，避免邮箱枚举。
-  const passwordValid = user
-    ? await verifyPasswordHash(password, user.password_hash, c.env.PASSWORD_PEPPER)
-    : false;
+  const passwordValid = user ? await verifyPasswordWithRotation(c, user, password) : false;
   if (!user || !passwordValid) {
     throw ApiError.badRequest("Username or password is incorrect. Try again");
   }
@@ -329,8 +335,10 @@ async function passwordLogin(
     pushToken: request.devicePushToken ?? null,
   });
 
-  const twoFactor = await checkTwoFactorForLogin(c, db, user, request);
+  const ip = getClientIp(c);
+  const twoFactor = await checkTwoFactorForLogin(c, db, user, request, device);
   if (twoFactor.status === "challenge") {
+    await recordTwoFactorIncomplete(db, user.uuid, device, ip);
     return c.json(
       {
         TwoFactorProviders: twoFactor.challenge.providers,
@@ -342,6 +350,7 @@ async function passwordLogin(
     );
   }
   if (twoFactor.status === "invalid") {
+    await recordTwoFactorIncomplete(db, user.uuid, device, ip);
     if (twoFactor.retryAfterSeconds !== undefined) {
       return c.json(new ApiError(429, "Too many requests").body, 429, {
         "Retry-After": String(twoFactor.retryAfterSeconds),
@@ -368,9 +377,21 @@ async function passwordLogin(
     clientId,
     scope
   );
+  await clearTwoFactorIncomplete(db, user.uuid, device.uuid);
   const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
+  let twoFactorToken: string | undefined;
+  if (request.twoFactorRemember === 1 && request.twoFactorProvider !== REMEMBER_PROVIDER) {
+    twoFactorToken = await issueRememberToken(db, user.uuid, device);
+  }
   return c.json(
-    buildTokenResponse(user, accessToken, refreshToken, scope, signatureKeyPair)
+    buildTokenResponse(
+      user,
+      accessToken,
+      refreshToken,
+      scope,
+      signatureKeyPair,
+      twoFactorToken ? { TwoFactorToken: twoFactorToken } : {}
+    )
   );
 }
 
@@ -617,6 +638,10 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
       : null;
   if (passwordHint !== null && passwordHint.length > 50) {
     throw ApiError.badRequest("Master password hint must be 50 characters or less");
+  }
+
+  if (!isSignupAllowed(c.env, email)) {
+    throw ApiError.badRequest("Registration not allowed or user already exists");
   }
 
   const db = getDb(c);

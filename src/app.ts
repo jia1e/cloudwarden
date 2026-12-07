@@ -2,19 +2,22 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import type { AppEnv } from "./env";
+import { corsOrigin } from "./lib/config";
 import { ApiError } from "./lib/errors";
 import { hardeningMiddleware } from "./middleware/security";
+import { observabilityMiddleware } from "./middleware/observability";
 import { apiRoutes } from "./routes/api";
 import { identityRoutes } from "./routes/identity";
 
 export const app = new Hono<AppEnv>();
 
+app.use("*", observabilityMiddleware);
 app.use("*", logger());
 app.use("*", hardeningMiddleware);
 app.use(
   "*",
   cors({
-    origin: "*",
+    origin: (origin, c) => corsOrigin(c.env, origin),
     allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: [
       "Authorization",

@@ -42,6 +42,13 @@ export interface UserRecord {
   key_id: string | null;
   v2_upgrade_token: string | null;
   avatar_color?: string | null;
+  api_key?: string | null;
+  email_new?: string | null;
+  email_new_token?: string | null;
+  last_verifying_at?: string | null;
+  login_verify_count?: number;
+  equivalent_domains?: string;
+  excluded_globals?: string;
   totp_secret: string | null;
   totp_recover: string | null;
   enabled: number;

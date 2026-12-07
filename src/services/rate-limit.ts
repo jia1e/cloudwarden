@@ -88,9 +88,10 @@ export async function consumeRateLimitBucket(
   db: D1Database,
   bucket: RateLimitBucket,
   value: string,
-  now: number = Date.now()
+  now: number = Date.now(),
+  override?: RateLimitPolicy
 ): Promise<RateLimitDecision> {
-  const policy = RATE_LIMIT_POLICIES[bucket];
+  const policy = override ?? RATE_LIMIT_POLICIES[bucket];
   return await consumeRateLimit(
     db,
     rateLimitKey(bucket, value),

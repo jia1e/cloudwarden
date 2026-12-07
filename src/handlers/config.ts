@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
+import { isRegistrationDisabled } from "../lib/config";
 import { SERVER_VERSION } from "../lib/version";
 
 /**
@@ -19,7 +20,7 @@ export function getConfig(c: Context<AppEnv>): Response {
       url: "https://github.com/cloudwarden/cloudwarden",
     },
     settings: {
-      disableUserRegistration: false,
+      disableUserRegistration: isRegistrationDisabled(c.env),
       suppressOnboardingInterstitials: false,
     },
     environment: {

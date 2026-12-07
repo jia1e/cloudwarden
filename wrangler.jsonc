@@ -3,6 +3,16 @@
   "name": "cloudwarden",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
+  "vars": {
+    "SIGNUPS_ALLOWED": "true",
+    "SIGNUPS_DOMAINS_WHITELIST": "",
+    "CORS_ALLOWED_ORIGINS": "*",
+    "RATE_LIMIT_LOGIN_IP": "20",
+    "RATE_LIMIT_LOGIN_EMAIL": "10",
+    "RATE_LIMIT_PRELOGIN_IP": "60",
+    "RATE_LIMIT_REGISTER_IP": "5",
+    "RATE_LIMIT_2FA_USER": "10"
+  },
   "observability": {
     "enabled": true
   },

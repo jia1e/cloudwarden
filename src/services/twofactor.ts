@@ -3,7 +3,8 @@ import type { AppEnv } from "../env";
 import { base64UrlToUtf8, fromBase64Url, toBase64Url, utf8ToBase64Url } from "../lib/base64";
 import { constantTimeEqual, hmacSha256 } from "../lib/crypto";
 import { verifyTotp } from "../lib/totp";
-import type { TokenRequest, TwoFactorRecord, UserRecord } from "../types";
+import type { DeviceRecord, TokenRequest, TwoFactorRecord, UserRecord } from "../types";
+import { rateLimitConfig } from "../lib/config";
 import { consumeRateLimitBucket } from "./rate-limit";
 
 /**
@@ -14,6 +15,7 @@ import { consumeRateLimitBucket } from "./rate-limit";
  */
 
 export const TOTP_PROVIDER = 0;
+export const REMEMBER_PROVIDER = 5;
 export const RECOVERY_PROVIDER = 8;
 
 const TOTP_ATYPE = 0;
@@ -32,13 +34,17 @@ export interface TwoFactorChallenge {
   providers2: Record<string, unknown>;
 }
 
-function buildChallenge(): TwoFactorCheckResult {
+function buildChallenge(hasRemember = false): TwoFactorCheckResult {
+  const providers = hasRemember
+    ? [TOTP_PROVIDER, REMEMBER_PROVIDER, RECOVERY_PROVIDER]
+    : [TOTP_PROVIDER, RECOVERY_PROVIDER];
+  const providers2: Record<string, unknown> = {};
+  for (const provider of providers) {
+    providers2[String(provider)] = null;
+  }
   return {
     status: "challenge",
-    challenge: {
-      providers: [TOTP_PROVIDER],
-      providers2: { [String(TOTP_PROVIDER)]: null },
-    },
+    challenge: { providers, providers2 },
   };
 }
 
@@ -176,7 +182,8 @@ export async function checkTwoFactorForLogin(
   _c: Context<AppEnv>,
   db: D1Database,
   user: UserRecord,
-  request: TokenRequest
+  request: TokenRequest,
+  device: DeviceRecord | null = null
 ): Promise<TwoFactorCheckResult> {
   const provider = await findEnabledTotpProvider(db, user.uuid);
   if (!provider) {
@@ -185,12 +192,29 @@ export async function checkTwoFactorForLogin(
 
   const token = request.twoFactorToken;
   const providerType = request.twoFactorProvider;
+  const rateLimitPolicy = rateLimitConfig(_c.env, "2fa:user");
+  const hasRemember = Boolean(device?.twofactor_remember);
+
+  if (providerType === REMEMBER_PROVIDER) {
+    if (!token) {
+      return buildChallenge(hasRemember);
+    }
+    if (device?.twofactor_remember && token === device.twofactor_remember) {
+      device.twofactor_remember = null;
+      await db
+        .prepare("UPDATE devices SET twofactor_remember = NULL, updated_at = ? WHERE uuid = ? AND user_uuid = ?")
+        .bind(new Date().toISOString(), device.uuid, user.uuid)
+        .run();
+      return { status: "ok" };
+    }
+    return { status: "invalid", message: "Invalid remember token" };
+  }
 
   if (providerType === RECOVERY_PROVIDER) {
     if (!token) {
-      return buildChallenge();
+      return buildChallenge(hasRemember);
     }
-    const limit = await consumeRateLimitBucket(db, "2fa:user", user.uuid);
+    const limit = await consumeRateLimitBucket(db, "2fa:user", user.uuid, Date.now(), rateLimitPolicy);
     if (!limit.allowed) {
       return {
         status: "invalid",
@@ -206,7 +230,7 @@ export async function checkTwoFactorForLogin(
   }
 
   if (providerType === TOTP_PROVIDER && token) {
-    const limit = await consumeRateLimitBucket(db, "2fa:user", user.uuid);
+    const limit = await consumeRateLimitBucket(db, "2fa:user", user.uuid, Date.now(), rateLimitPolicy);
     if (!limit.allowed) {
       return {
         status: "invalid",
@@ -233,5 +257,53 @@ export async function checkTwoFactorForLogin(
     return { status: "ok" };
   }
 
-  return buildChallenge();
+  return buildChallenge(hasRemember);
+}
+
+
+/** 生成并保存 remember token；仅设备维度保存。 */
+export async function issueRememberToken(
+  db: D1Database,
+  userUuid: string,
+  device: DeviceRecord
+): Promise<string> {
+  const token = crypto.randomUUID().replace(/-/gu, "") + crypto.randomUUID().replace(/-/gu, "");
+  await db
+    .prepare("UPDATE devices SET twofactor_remember = ?, updated_at = ? WHERE uuid = ? AND user_uuid = ?")
+    .bind(token, new Date().toISOString(), device.uuid, userUuid)
+    .run();
+  return token;
+}
+
+/** 记录未完成 2FA 的登录；成功后清除。 */
+export async function recordTwoFactorIncomplete(
+  db: D1Database,
+  userUuid: string,
+  device: DeviceRecord,
+  ip: string
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO twofactor_incomplete
+        (user_uuid, device_uuid, device_name, login_time, ip_address)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(user_uuid, device_uuid) DO UPDATE SET
+         device_name = excluded.device_name,
+         login_time = excluded.login_time,
+         ip_address = excluded.ip_address`
+    )
+    .bind(userUuid, device.uuid, device.name, now, ip)
+    .run();
+}
+
+export async function clearTwoFactorIncomplete(
+  db: D1Database,
+  userUuid: string,
+  deviceUuid: string
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM twofactor_incomplete WHERE user_uuid = ? AND device_uuid = ?")
+    .bind(userUuid, deviceUuid)
+    .run();
 }

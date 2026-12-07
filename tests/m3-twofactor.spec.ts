@@ -201,8 +201,8 @@ describe("登录 2FA 挑战与校验", () => {
     });
     expect(res.status).toBe(400);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body.TwoFactorProviders).toEqual([0]);
-    expect(body.TwoFactorProviders2).toEqual({ "0": null });
+    expect(body.TwoFactorProviders).toEqual([0, 8]);
+    expect(body.TwoFactorProviders2).toEqual({ "0": null, "8": null });
     expect(body.error).toBe("Two factor required.");
     expect(body.access_token).toBeUndefined();
     expect(body.refresh_token).toBeUndefined();

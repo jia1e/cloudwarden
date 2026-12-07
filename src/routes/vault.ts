@@ -1,13 +1,20 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import {
+  archiveCipher,
+  archiveCiphers,
   createCipher,
   deleteCipher,
   deleteCiphers,
   getCipher,
+  importCiphers,
   listCiphers,
   moveCiphers,
+  purgeCiphers,
+  restoreCiphers,
   restoreCipher,
+  unarchiveCipher,
+  unarchiveCiphers,
   softDeleteCipher,
   updateCipher,
 } from "../handlers/ciphers";
@@ -18,7 +25,7 @@ import {
   listFolders,
   updateFolder,
 } from "../handlers/folders";
-import { getDomains, getSync } from "../handlers/vault";
+import { getDomains, getSync, updateDomains } from "../handlers/vault";
 import { authMiddleware } from "../middleware/auth";
 
 /**
@@ -32,6 +39,8 @@ export const vaultRoutes = new Hono<AppEnv>();
 // sync 与等价域名
 vaultRoutes.get("/sync", authMiddleware, getSync);
 vaultRoutes.get("/settings/domains", authMiddleware, getDomains);
+vaultRoutes.post("/settings/domains", authMiddleware, updateDomains);
+vaultRoutes.put("/settings/domains", authMiddleware, updateDomains);
 
 // folders
 vaultRoutes.get("/folders", authMiddleware, listFolders);
@@ -52,6 +61,11 @@ vaultRoutes.post("/ciphers/delete", authMiddleware, deleteCiphers);
 vaultRoutes.put("/ciphers/delete", authMiddleware, deleteCiphers);
 vaultRoutes.post("/ciphers/move", authMiddleware, moveCiphers);
 vaultRoutes.put("/ciphers/move", authMiddleware, moveCiphers);
+vaultRoutes.post("/ciphers/import", authMiddleware, importCiphers);
+vaultRoutes.post("/ciphers/purge", authMiddleware, purgeCiphers);
+vaultRoutes.put("/ciphers/archive", authMiddleware, archiveCiphers);
+vaultRoutes.put("/ciphers/unarchive", authMiddleware, unarchiveCiphers);
+vaultRoutes.put("/ciphers/restore", authMiddleware, restoreCiphers);
 
 vaultRoutes.get("/ciphers/:id", authMiddleware, getCipher);
 vaultRoutes.put("/ciphers/:id", authMiddleware, updateCipher);
@@ -61,3 +75,7 @@ vaultRoutes.post("/ciphers/:id/delete", authMiddleware, softDeleteCipher);
 vaultRoutes.put("/ciphers/:id/delete", authMiddleware, softDeleteCipher);
 vaultRoutes.put("/ciphers/:id/restore", authMiddleware, restoreCipher);
 vaultRoutes.post("/ciphers/:id/restore", authMiddleware, restoreCipher);
+vaultRoutes.post("/ciphers/:id/partial", authMiddleware, updateCipher);
+vaultRoutes.put("/ciphers/:id/partial", authMiddleware, updateCipher);
+vaultRoutes.put("/ciphers/:id/archive", authMiddleware, archiveCipher);
+vaultRoutes.put("/ciphers/:id/unarchive", authMiddleware, unarchiveCipher);

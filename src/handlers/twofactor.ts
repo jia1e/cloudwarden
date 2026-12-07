@@ -1,12 +1,13 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
-import { randomBytes, verifyPasswordHash } from "../lib/crypto";
+import { randomBytes } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { signAccessToken } from "../lib/jwt";
 import { buildTokenResponse } from "../lib/token-response";
 import { base32Decode, base32Encode, verifyTotp } from "../lib/totp";
 import { enforceRateLimit } from "../middleware/rate-limit";
 import { getDb } from "../services/db";
+import { verifyPasswordWithRotation } from "../services/password-rotation";
 import { ACCESS_TOKEN_TTL_SECONDS, createSession, randomToken } from "../services/sessions";
 import {
   clearTwoFactorForUser,
@@ -96,7 +97,7 @@ async function verifyMasterPassword(
     pickString(body, "masterPasswordHash", "master_password_hash"),
     "masterPasswordHash"
   );
-  const valid = await verifyPasswordHash(clientHash, user.password_hash, c.env.PASSWORD_PEPPER);
+  const valid = await verifyPasswordWithRotation(c, user, clientHash);
   if (!valid) {
     throw ApiError.badRequest("Invalid password");
   }
@@ -286,7 +287,7 @@ export async function disableTwoFactor(c: Context<AppEnv>): Promise<Response> {
   const otp = pickString(body, "otp", "twoFactorToken", "two_factor_token");
 
   if (clientHash !== undefined) {
-    const valid = await verifyPasswordHash(clientHash, user.password_hash, c.env.PASSWORD_PEPPER);
+    const valid = await verifyPasswordWithRotation(c, user, clientHash);
     if (!valid) {
       throw ApiError.badRequest("Invalid password");
     }

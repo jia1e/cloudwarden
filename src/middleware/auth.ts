@@ -26,7 +26,10 @@ export async function authMiddleware(
     throw ApiError.unauthorized();
   }
 
-  const claims = await verifyAccessToken(token, c.env.JWT_SECRET);
+  let claims = await verifyAccessToken(token, c.env.JWT_SECRET);
+  if (!claims && c.env.JWT_SECRET_PREVIOUS) {
+    claims = await verifyAccessToken(token, c.env.JWT_SECRET_PREVIOUS);
+  }
   if (!claims) {
     throw ApiError.unauthorized();
   }

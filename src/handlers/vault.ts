@@ -1,6 +1,8 @@
 import type { Context } from "hono";
+import { z } from "zod";
 import type { AppEnv } from "../env";
 import { buildSyncUserDecryption } from "../lib/account-keys";
+import { parseJson } from "../lib/validation";
 import { getDb } from "../services/db";
 import { listCipherRows, toCipherJson } from "../services/ciphers";
 import { listFoldersForUser, toFolderJson } from "../services/folders";
@@ -40,11 +42,47 @@ export async function getSync(c: Context<AppEnv>): Promise<Response> {
   });
 }
 
-/** `GET /api/settings/domains`：MVP 空实现。 */
+/** `GET /api/settings/domains`：读取用户等价域名。 */
 export async function getDomains(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("userRecord");
+  let equivalentDomains: unknown = [];
+  let excludedGlobals: unknown = [];
+  try {
+    equivalentDomains = JSON.parse(user.equivalent_domains ?? "[]");
+    excludedGlobals = JSON.parse(user.excluded_globals ?? "[]");
+  } catch {
+    equivalentDomains = [];
+    excludedGlobals = [];
+  }
   return c.json({
-    equivalentDomains: [],
-    globalEquivalentDomains: [],
+    equivalentDomains,
+    globalEquivalentDomains: excludedGlobals,
     object: "domains",
   });
+}
+
+const domainsSchema = z
+  .object({
+    equivalentDomains: z.array(z.array(z.string())).optional(),
+    excludedGlobalEquivalentDomains: z.array(z.number().int()).optional(),
+  })
+  .passthrough();
+
+/** `POST/PUT /api/settings/domains`：保存后返回 `{}`（Vaultwarden 行为）。 */
+export async function updateDomains(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("userRecord");
+  const body = await parseJson(c, domainsSchema);
+  const db = getDb(c);
+  await db
+    .prepare(
+      "UPDATE users SET equivalent_domains = ?, excluded_globals = ?, updated_at = ? WHERE uuid = ?"
+    )
+    .bind(
+      JSON.stringify(body.equivalentDomains ?? []),
+      JSON.stringify(body.excludedGlobalEquivalentDomains ?? []),
+      new Date().toISOString(),
+      user.uuid
+    )
+    .run();
+  return c.json({});
 }

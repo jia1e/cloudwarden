@@ -1,8 +1,9 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
-import { hashPasswordForStorage, verifyPasswordHash } from "../lib/crypto";
+import { hashPasswordForStorage } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { getDb } from "../services/db";
+import { verifyPasswordWithRotation } from "../services/password-rotation";
 import { revokeAllSessions } from "../services/sessions";
 import {
   updateUserPassword,
@@ -84,7 +85,7 @@ async function verifyCurrentPassword(
     pickString(body, "masterPasswordHash", "master_password_hash", "currentMasterPasswordHash"),
     "masterPasswordHash"
   );
-  const valid = await verifyPasswordHash(clientHash, user.password_hash, c.env.PASSWORD_PEPPER);
+  const valid = await verifyPasswordWithRotation(c, user, clientHash);
   if (!valid) {
     throw ApiError.badRequest("Invalid password");
   }
@@ -178,17 +179,67 @@ export async function verifyPassword(c: Context<AppEnv>): Promise<Response> {
   return c.json({});
 }
 
+
+interface PasswordChangeInput {
+  newHash: string;
+  newKey: string | null;
+  kdf: KdfInput | null;
+}
+
+/** 解析 Vaultwarden 新格式 authenticationData/unlockData，保留旧扁平字段兼容。 */
+function parsePasswordChangeInput(
+  body: Record<string, unknown>,
+  user: { email: string }
+): PasswordChangeInput {
+  const authentication = asObject(body.authenticationData);
+  const unlock = asObject(body.unlockData);
+  if (authentication && unlock) {
+    const authKdf = parseKdf(authentication);
+    const unlockKdf = parseKdf(unlock);
+    if (
+      authKdf.kdfType !== unlockKdf.kdfType ||
+      authKdf.iterations !== unlockKdf.iterations ||
+      authKdf.memory !== unlockKdf.memory ||
+      authKdf.parallelism !== unlockKdf.parallelism
+    ) {
+      throw ApiError.badRequest("KDF settings must be equal for authentication and unlock");
+    }
+    for (const container of [authentication, unlock]) {
+      const salt = pickString(container, "salt");
+      if (salt !== undefined && salt.toLowerCase() !== user.email.toLowerCase()) {
+        throw ApiError.badRequest("Invalid master password salt");
+      }
+    }
+    const newHash = pickString(authentication, "masterPasswordAuthenticationHash", "hash");
+    const newKey = pickString(unlock, "masterKeyWrappedUserKey", "key");
+    if (!newHash) {
+      throw ApiError.badRequest("masterPasswordAuthenticationHash cannot be blank");
+    }
+    if (!newKey) {
+      throw ApiError.badRequest("masterKeyWrappedUserKey cannot be blank");
+    }
+    return { newHash, newKey, kdf: unlockKdf };
+  }
+
+  return {
+    newHash: extractNewPasswordHash(body),
+    newKey: pickString(body, "key") ?? null,
+    kdf: null,
+  };
+}
+
 /** POST /api/accounts/password */
 export async function changePassword(c: Context<AppEnv>): Promise<Response> {
   const body = await readJsonObject(c);
   const user = c.get("userRecord");
   await verifyCurrentPassword(c, body);
 
-  const newHash = extractNewPasswordHash(body);
-  const newKey = requireString(pickString(body, "key"), "key");
-
-  const passwordHash = await hashPasswordForStorage(newHash, c.env.PASSWORD_PEPPER);
-  await updateUserPassword(getDb(c), user.uuid, passwordHash, newKey);
+  const input = parsePasswordChangeInput(body, user);
+  if (input.newKey === null) {
+    throw ApiError.badRequest("key cannot be blank");
+  }
+  const passwordHash = await hashPasswordForStorage(input.newHash, c.env.PASSWORD_PEPPER);
+  await updateUserPassword(getDb(c), user.uuid, passwordHash, input.newKey);
   await revokeAllSessions(getDb(c), user.uuid);
 
   return c.json({});
@@ -200,9 +251,10 @@ export async function changeKdf(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("userRecord");
   await verifyCurrentPassword(c, body);
 
-  const newHash = extractNewPasswordHash(body);
-  const kdf = parseKdf(body);
-  const newKey = pickString(body, "key");
+  const input = parsePasswordChangeInput(body, user);
+  const kdf = input.kdf ?? parseKdf(body);
+  const newHash = input.newHash;
+  const newKey = input.newKey ?? undefined;
   const passwordHash = await hashPasswordForStorage(newHash, c.env.PASSWORD_PEPPER);
   const securityStamp = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -332,7 +384,7 @@ export async function updatePasswordHint(c: Context<AppEnv>): Promise<Response> 
   // 提供 masterPasswordHash 时必须校验；仅提供 hint 的旧格式依赖 Bearer 会话鉴权。
   const clientHash = pickString(body, "masterPasswordHash", "master_password_hash");
   if (clientHash !== undefined) {
-    const valid = await verifyPasswordHash(clientHash, user.password_hash, c.env.PASSWORD_PEPPER);
+    const valid = await verifyPasswordWithRotation(c, user, clientHash);
     if (!valid) {
       throw ApiError.badRequest("Invalid password");
     }

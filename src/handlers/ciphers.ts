@@ -11,8 +11,11 @@ import {
   insertCipherRow,
   listCipherRows,
   moveCipherRows,
+  purgeUserVault,
   restoreCipherRow,
+  restoreCipherRows,
   serializeCipherData,
+  setCipherArchived,
   softDeleteCipherRow,
   softDeleteCipherRows,
   toCipherJson,
@@ -21,7 +24,8 @@ import {
 } from "../services/ciphers";
 import { getDb } from "../services/db";
 import { touchUserRevision } from "../services/users";
-import { folderExistsForUser } from "../services/folders";
+import { folderExistsForUser, insertFolder } from "../services/folders";
+import { verifyPasswordWithRotation } from "../services/password-rotation";
 
 const cipherTypeSchema = z.number().int().min(1).max(8);
 /** Bitwarden 请求中 favorite 为布尔、reprompt 为 0/1；两者都兼容数字/布尔写法。 */
@@ -314,5 +318,151 @@ export async function deleteCiphers(c: Context<AppEnv>): Promise<Response> {
     await touchUserRevision(db, user.userId);
   }
 
+  return c.body(null, 204);
+}
+
+
+const idsSchema = z.object({ ids: z.array(z.string().min(1)).max(500) }).passthrough();
+const batchArchiveSchema = idsSchema;
+
+function cipherIds(c: Context<AppEnv>, body: { ids: string[] }): string {
+  const user = c.get("user");
+  return user.userId;
+}
+
+export async function archiveCipher(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("user");
+  const db = getDb(c);
+  const updated = await setCipherArchived(db, user.userId, cipherIdParam(c), true);
+  if (!updated) {
+    throw ApiError.notFound();
+  }
+  return c.json(toCipherJson(updated));
+}
+
+export async function unarchiveCipher(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("user");
+  const db = getDb(c);
+  const updated = await setCipherArchived(db, user.userId, cipherIdParam(c), false);
+  if (!updated) {
+    throw ApiError.notFound();
+  }
+  return c.json(toCipherJson(updated));
+}
+
+export async function archiveCiphers(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("user");
+  const body = await parseJson(c, batchArchiveSchema);
+  const db = getDb(c);
+  for (const id of uniqueIds(body.ids)) {
+    await setCipherArchived(db, user.userId, id, true);
+  }
+  return c.body(null, 204);
+}
+
+export async function unarchiveCiphers(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("user");
+  const body = await parseJson(c, batchArchiveSchema);
+  const db = getDb(c);
+  for (const id of uniqueIds(body.ids)) {
+    await setCipherArchived(db, user.userId, id, false);
+  }
+  return c.body(null, 204);
+}
+
+export async function restoreCiphers(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("user");
+  const body = await parseJson(c, batchArchiveSchema);
+  const restored = await restoreCipherRows(getDb(c), user.userId, uniqueIds(body.ids));
+  if (restored === 0 && body.ids.length > 0) {
+    throw ApiError.notFound();
+  }
+  return c.body(null, 204);
+}
+
+export async function purgeCiphers(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("userRecord");
+  const body = await parseJson(
+    c,
+    z.object({ masterPasswordHash: z.string().optional(), otp: z.string().optional() }).passthrough()
+  );
+  if (body.masterPasswordHash) {
+    const valid = await verifyPasswordWithRotation(c, user, body.masterPasswordHash);
+    if (!valid) {
+      throw ApiError.badRequest("Invalid password");
+    }
+  } else {
+    throw ApiError.badRequest("masterPasswordHash cannot be blank");
+  }
+  await purgeUserVault(getDb(c), user.uuid);
+  return c.body(null, 204);
+}
+
+const importSchema = z
+  .object({
+    folders: z.array(z.record(z.string(), z.unknown())).max(500).default([]),
+    ciphers: z.array(z.record(z.string(), z.unknown())).max(500).default([]),
+    folderRelationships: z
+      .array(z.object({ key: z.number().int(), value: z.number().int() }).passthrough())
+      .default([]),
+  })
+  .passthrough();
+
+export async function importCiphers(c: Context<AppEnv>): Promise<Response> {
+  const user = c.get("user");
+  const db = getDb(c);
+  const body = await parseJson(c, importSchema);
+
+  const folderIds: string[] = [];
+  for (const folder of body.folders) {
+    const name = typeof folder.name === "string" ? folder.name : "";
+    if (!name) {
+      throw ApiError.badRequest("Folder name cannot be blank");
+    }
+    const created = await insertFolder(db, user.userId, name);
+    folderIds.push(created.uuid);
+  }
+
+  const relationMap = new Map<number, string>();
+  for (const relation of body.folderRelationships) {
+    const folderId = folderIds[relation.value];
+    if (folderId !== undefined) {
+      relationMap.set(relation.key, folderId);
+    }
+  }
+
+  for (let index = 0; index < body.ciphers.length; index += 1) {
+    const raw = body.ciphers[index]!;
+    const type = typeof raw.type === "number" ? raw.type : 1;
+    const name = typeof raw.name === "string" ? raw.name : "";
+    if (!name) {
+      throw ApiError.badRequest("Cipher name cannot be blank");
+    }
+    if (type < 1 || type > 8) {
+      throw ApiError.badRequest("Invalid cipher type");
+    }
+    const data = serializeCipherData(
+      raw as Parameters<typeof serializeCipherData>[0],
+      type
+    );
+    await insertCipherRow(db, user.userId, {
+      type,
+      name,
+      notes: typeof raw.notes === "string" ? raw.notes : null,
+      favorite: raw.favorite === true || raw.favorite === 1 ? 1 : 0,
+      reprompt: typeof raw.reprompt === "number" ? raw.reprompt : 0,
+      key: typeof raw.key === "string" ? raw.key : null,
+      data,
+      fields:
+        raw.fields === undefined || raw.fields === null ? null : JSON.stringify(raw.fields),
+      passwordHistory:
+        raw.passwordHistory === undefined || raw.passwordHistory === null
+          ? null
+          : JSON.stringify(raw.passwordHistory),
+      folderId: relationMap.get(index) ?? null,
+    });
+  }
+
+  await touchUserRevision(db, user.userId);
   return c.body(null, 204);
 }

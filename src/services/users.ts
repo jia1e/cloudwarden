@@ -6,6 +6,8 @@ const USER_COLUMNS = `uuid, email, name, password_hash, password_hint,
   client_kdf_type, client_kdf_iter, client_kdf_memory, client_kdf_parallelism,
   key, private_key, public_key, security_stamp, totp_secret, totp_recover,
   signed_public_key, security_state, security_version, key_id, v2_upgrade_token,
+  avatar_color, api_key, email_new, email_new_token, last_verifying_at, login_verify_count,
+  equivalent_domains, excluded_globals,
   enabled, verified_at, created_at, updated_at`;
 
 export function normalizeEmail(email: string): string {

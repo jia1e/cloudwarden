@@ -1,11 +1,23 @@
 import type { UserRecord } from "./types";
 
 /** Hono 的绑定与变量类型。secrets 通过 wrangler secret 注入。 */
+export interface AppBindings extends CloudflareBindings {
+  JWT_SECRET: string;
+  PASSWORD_PEPPER: string;
+  JWT_SECRET_PREVIOUS?: string;
+  PASSWORD_PEPPER_PREVIOUS?: string;
+  SIGNUPS_ALLOWED?: string;
+  SIGNUPS_DOMAINS_WHITELIST?: string;
+  CORS_ALLOWED_ORIGINS?: string;
+  RATE_LIMIT_LOGIN_IP?: string;
+  RATE_LIMIT_LOGIN_EMAIL?: string;
+  RATE_LIMIT_PRELOGIN_IP?: string;
+  RATE_LIMIT_REGISTER_IP?: string;
+  RATE_LIMIT_2FA_USER?: string;
+}
+
 export interface AppEnv {
-  Bindings: CloudflareBindings & {
-    JWT_SECRET: string;
-    PASSWORD_PEPPER: string;
-  };
+  Bindings: AppBindings;
   Variables: {
     user: {
       userId: string;

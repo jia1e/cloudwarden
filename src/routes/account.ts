@@ -12,3 +12,28 @@ accountRoutes.post("/accounts/profile", authMiddleware, updateProfile);
 accountRoutes.get("/accounts/revision-date", authMiddleware, getRevisionDate);
 accountRoutes.get("/accounts/keys", authMiddleware, getKeys);
 accountRoutes.post("/accounts/keys", authMiddleware, postKeys);
+
+import {
+  changeEmail,
+  deleteAccount,
+  deleteRecover,
+  deleteRecoverToken,
+  emailToken,
+  getApiKey,
+  rotateApiKey,
+  updateAvatar,
+  verifyEmail,
+  verifyEmailToken,
+} from "../handlers/account-lifecycle";
+
+accountRoutes.put("/accounts/avatar", authMiddleware, updateAvatar);
+accountRoutes.post("/accounts/api-key", authMiddleware, getApiKey);
+accountRoutes.post("/accounts/rotate-api-key", authMiddleware, rotateApiKey);
+accountRoutes.post("/accounts/delete", authMiddleware, deleteAccount);
+accountRoutes.delete("/accounts", authMiddleware, deleteAccount);
+accountRoutes.post("/accounts/email-token", authMiddleware, emailToken);
+accountRoutes.post("/accounts/email", authMiddleware, changeEmail);
+accountRoutes.post("/accounts/verify-email", authMiddleware, verifyEmail);
+accountRoutes.post("/accounts/verify-email-token", authMiddleware, verifyEmailToken);
+accountRoutes.post("/accounts/delete-recover", deleteRecover);
+accountRoutes.post("/accounts/delete-recover-token", deleteRecoverToken);

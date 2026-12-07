@@ -1,4 +1,5 @@
 import { ApiError } from "../lib/errors";
+import { touchUserRevision } from "./users";
 import { formatDate, formatDateRequired } from "../lib/dates";
 
 /** `ciphers` 表行；folder 通过 `folders_ciphers` 关联。 */
@@ -15,6 +16,7 @@ export interface CipherRow {
   key: string | null;
   password_history: string | null;
   deleted_at: string | null;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
   folder_uuid: string | null;
@@ -68,7 +70,7 @@ export interface ExistingCipherRef {
 }
 
 const CIPHER_COLUMNS = `c.uuid, c.user_uuid, c.type, c.name, c.notes, c.fields, c.data,
-  c.favorite, c.reprompt, c.key, c.password_history, c.deleted_at,
+  c.favorite, c.reprompt, c.key, c.password_history, c.deleted_at, c.archived_at,
   c.created_at, c.updated_at, fc.folder_uuid`;
 
 const CIPHER_SELECT = `SELECT ${CIPHER_COLUMNS}
@@ -285,7 +287,7 @@ export function toCipherJson(row: CipherRow): Record<string, unknown> {
     passwordHistory: parseNullableArray(row.password_history),
     folderId: row.folder_uuid,
     favorite: row.favorite === 1,
-    archivedDate: null,
+    archivedDate: formatDate(row.archived_at),
     edit: true,
     viewPassword: true,
     permissions: { delete: true, restore: true },
@@ -421,6 +423,7 @@ export async function insertCipherRow(
     key: values.key,
     password_history: values.passwordHistory,
     deleted_at: null,
+    archived_at: null,
     created_at: now,
     updated_at: now,
     folder_uuid: values.folderId,
@@ -666,4 +669,52 @@ export async function softDeleteCipherRows(
   }
 
   await db.batch(statements);
+}
+
+/** 归档/取消归档单条 cipher；返回更新后的行。 */
+export async function setCipherArchived(
+  db: D1Database,
+  userUuid: string,
+  uuid: string,
+  archived: boolean
+): Promise<CipherRow | null> {
+  const existing = await findCipherRow(db, userUuid, uuid, true);
+  if (!existing) {
+    return null;
+  }
+  const now = new Date().toISOString();
+  await db
+    .prepare("UPDATE ciphers SET archived_at = ?, updated_at = ? WHERE uuid = ? AND user_uuid = ?")
+    .bind(archived ? now : null, now, uuid, userUuid)
+    .run();
+  await touchUserRevision(db, userUuid);
+  return await findCipherRow(db, userUuid, uuid, true);
+}
+
+/** 批量恢复被软删除的 cipher。 */
+export async function restoreCipherRows(
+  db: D1Database,
+  userUuid: string,
+  ids: string[]
+): Promise<number> {
+  let restored = 0;
+  for (const id of ids) {
+    const existing = await findCipherRow(db, userUuid, id, true);
+    if (!existing || existing.deleted_at === null) {
+      continue;
+    }
+    await restoreCipherRow(db, userUuid, existing);
+    restored += 1;
+  }
+  return restored;
+}
+
+/** 永久清空当前用户回收站（Vaultwarden `/ciphers/purge` 语义）。 */
+export async function purgeUserVault(db: D1Database, userUuid: string): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM folders_ciphers WHERE cipher_uuid IN (SELECT uuid FROM ciphers WHERE user_uuid = ?)").bind(userUuid),
+    db.prepare("DELETE FROM ciphers WHERE user_uuid = ?").bind(userUuid),
+    db.prepare("DELETE FROM folders WHERE user_uuid = ?").bind(userUuid),
+  ]);
+  await touchUserRevision(db, userUuid);
 }

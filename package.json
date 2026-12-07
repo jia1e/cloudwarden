@@ -20,7 +20,11 @@
     "e2e:2fa": "bash scripts/e2e/2fa.sh",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "db:migrate:local": "wrangler d1 migrations apply cloudwarden-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply cloudwarden-db --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply cloudwarden-db --remote",
+    "release:preflight": "bash scripts/release/preflight.sh",
+    "release:deploy": "bash scripts/release/deploy.sh",
+    "release:backup": "bash scripts/release/backup.sh",
+    "release:rollback": "bash scripts/release/rollback.sh"
   },
   "dependencies": {
     "hono": "^4.13.23",
