@@ -5,6 +5,7 @@ import type { AppEnv } from "./env";
 import { corsOrigin } from "./lib/config";
 import { ApiError } from "./lib/errors";
 import { hardeningMiddleware } from "./middleware/security";
+import { notificationsUnavailable } from "./handlers/notifications";
 import { observabilityMiddleware } from "./middleware/observability";
 import { apiRoutes } from "./routes/api";
 import { identityRoutes } from "./routes/identity";
@@ -37,6 +38,8 @@ app.use(
 app.get("/", (c) => c.json({ service: "cloudwarden", status: "ok" }));
 app.get("/alive", (c) => c.json({ status: "ok" }));
 
+app.get("/notifications/hub", notificationsUnavailable);
+app.get("/notifications/anonymous-hub", notificationsUnavailable);
 app.route("/identity", identityRoutes);
 app.route("/api", apiRoutes);
 

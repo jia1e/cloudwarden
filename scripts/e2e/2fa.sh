@@ -39,16 +39,27 @@ grep -qi "two" /tmp/cw-2fa-nodevice.err /tmp/cw-2fa-nodevice.out || true
 pass "无验证码被拒绝"
 
 echo "[4/5] 带 TOTP 验证码登录"
-# 激活时已消耗当前时间步；登录使用下一个时间步（服务端允许 ±1），避免重放。
-CODE="$(node "$ROOT/scripts/e2e/totp.mjs" "$SECRET" "$(( $(date +%s) + 30 ))")"
-SESSION="$(BITWARDENCLI_APPDATA_DIR="$APPDATA" bw --nointeraction login "$EMAIL" "$PASSWORD" --method 0 --code "$CODE" --raw 2>/tmp/cw-2fa-login.err)" || {
-  cat /tmp/cw-2fa-login.err
-  fail "2FA 登录失败"
-}
-[ -n "$SESSION" ] || fail "2FA 登录未返回 session"
-export BW_SESSION="$SESSION"
-export BITWARDENCLI_APPDATA_DIR="$APPDATA"
-STATUS="$(bw status)"
+# CLI 偶发在 login 返回后尚未落盘 state；失败时用下一个时间步重试。
+SESSION=""
+STATUS=""
+for attempt in 1 2 3; do
+  rm -rf "$APPDATA" && mkdir -p "$APPDATA"
+  BITWARDENCLI_APPDATA_DIR="$APPDATA" bw config server "$BASE_URL" >/dev/null
+  CODE="$(node "$ROOT/scripts/e2e/totp.mjs" "$SECRET" "$(( $(date +%s) + 30 * attempt ))")"
+  SESSION="$(BITWARDENCLI_APPDATA_DIR="$APPDATA" bw --nointeraction login "$EMAIL" "$PASSWORD" --method 0 --code "$CODE" --raw 2>/tmp/cw-2fa-login.err)" || SESSION=""
+  if [ -z "$SESSION" ]; then
+    sleep 1
+    continue
+  fi
+  export BW_SESSION="$SESSION"
+  export BITWARDENCLI_APPDATA_DIR="$APPDATA"
+  STATUS="$(bw status)"
+  if echo "$STATUS" | grep -q '"status":"unlocked"'; then
+    break
+  fi
+  sleep 1
+done
+[ -n "$SESSION" ] || { cat /tmp/cw-2fa-login.err; fail "2FA 登录失败"; }
 echo "$STATUS" | grep -q '"status":"unlocked"' || fail "2FA 登录后状态异常: $STATUS"
 pass "bw login --method 0 成功，status=unlocked"
 
