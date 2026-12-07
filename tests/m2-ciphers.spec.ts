@@ -80,6 +80,8 @@ describe("ciphers 创建与读取", () => {
     expect(cipher.PasswordHistory).toEqual(PASSWORD_HISTORY);
     expect(isIsoDate(cipher.RevisionDate)).toBe(true);
     expect(isIsoDate(cipher.CreationDate)).toBe(true);
+    expect(cipher.Permissions).toEqual({ Delete: true, Restore: true });
+    expect(cipher.CollectionIds).toEqual([]);
 
     const fetched = await readJson(await get(`/api/ciphers/${cipher.Id}`, token));
     expect(fetched).toEqual(cipher);

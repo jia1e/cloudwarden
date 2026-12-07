@@ -139,6 +139,24 @@ export async function updateUserPassword(
 }
 
 /** 客户端 profile 响应（protocol.md 5.1）。 */
+/**
+ * 推进用户修订时间：客户端用 `/api/accounts/revision-date` 判断是否需要 sync。
+ * 任何 vault 写操作都必须调用，否则 CLI 会跳过同步（表现为删除/编辑后本地仍可见）。
+ */
+export async function touchUserRevision(db: D1Database, uuid: string): Promise<void> {
+  const row = await db
+    .prepare("SELECT updated_at FROM users WHERE uuid = ?")
+    .bind(uuid)
+    .first<{ updated_at: string }>();
+  if (!row) {
+    throw new Error("用户不存在");
+  }
+  const previous = Date.parse(row.updated_at);
+  const now = Date.now();
+  const next = new Date(Math.max(now, Number.isNaN(previous) ? now : previous + 1)).toISOString();
+  await db.prepare("UPDATE users SET updated_at = ? WHERE uuid = ?").bind(next, uuid).run();
+}
+
 export function toProfileJson(user: UserRecord, twoFactorEnabled = false): Record<string, unknown> {
   return {
     Id: user.uuid,

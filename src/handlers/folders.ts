@@ -4,6 +4,7 @@ import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
 import { parseJson } from "../lib/validation";
 import { getDb } from "../services/db";
+import { touchUserRevision } from "../services/users";
 import {
   deleteFolderRecord,
   findFolderByUuidAndUser,
@@ -54,7 +55,9 @@ export async function getFolder(c: Context<AppEnv>): Promise<Response> {
 export async function createFolder(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const body = await parseJson(c, folderSchema);
-  const folder = await insertFolder(getDb(c), user.userId, body.name);
+  const db = getDb(c);
+  const folder = await insertFolder(db, user.userId, body.name);
+  await touchUserRevision(db, user.userId);
   return c.json(toFolderJson(folder));
 }
 
@@ -67,6 +70,7 @@ export async function updateFolder(c: Context<AppEnv>): Promise<Response> {
     throw ApiError.notFound();
   }
   const folder = await saveFolderName(db, existing, body.name);
+  await touchUserRevision(db, user.userId);
   return c.json(toFolderJson(folder));
 }
 
@@ -78,5 +82,6 @@ export async function deleteFolder(c: Context<AppEnv>): Promise<Response> {
     throw ApiError.notFound();
   }
   await deleteFolderRecord(db, existing);
+  await touchUserRevision(db, user.userId);
   return c.body(null, 204);
 }

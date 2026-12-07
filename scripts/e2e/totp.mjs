@@ -5,6 +5,7 @@
  * 用法：node scripts/e2e/totp.mjs <BASE32_SECRET> [unix_seconds]
  */
 import { createHmac } from "node:crypto";
+import { fileURLToPath } from "node:url";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -43,7 +44,12 @@ export function generateTotp(secret, timestampSeconds = Math.floor(Date.now() / 
   return String(code % 10 ** digits).padStart(digits, "0");
 }
 
-const [secret, timestamp] = process.argv.slice(2);
-if (secret) {
-  console.log(generateTotp(secret, timestamp ? Number.parseInt(timestamp, 10) : undefined));
+const isMain =
+  process.argv[1] !== undefined &&
+  fileURLToPath(import.meta.url) === process.argv[1];
+if (isMain) {
+  const [secret, timestamp] = process.argv.slice(2);
+  if (secret) {
+    console.log(generateTotp(secret, timestamp ? Number.parseInt(timestamp, 10) : undefined));
+  }
 }

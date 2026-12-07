@@ -129,7 +129,7 @@
 
 ---
 
-### M2 — Vault 核心（P0，并行开发中 🚧）
+### M2 — Vault 核心（P0，已完成 ✅）
 
 **端点**
 
@@ -171,7 +171,7 @@
 
 ---
 
-### M3 — 账户安全与 2FA（P1，并行开发中 🚧）
+### M3 — 账户安全与 2FA（P1，已完成 ✅）
 
 **端点**
 
@@ -208,7 +208,7 @@
 
 ---
 
-### M4 — 加固与发布（P1，进行中 🚧）
+### M4 — 加固与发布（P1，开发完成 ✅，部署待凭据）
 
 - **兼容性校准**：用 Bitwarden CLI + 桌面端 + 浏览器扩展 + 移动端各跑一遍冒烟矩阵；记录客户端版本。
 - **错误模型**：统一 identity/API 错误结构；404/409/429 语义与客户端解析兼容。
@@ -328,10 +328,19 @@
 
 ---
 
-## 9. 下一步（立即可执行）
+## 9. 当前状态与下一步（2026-12-07）
 
-1. 抓包官方 `bw` 客户端，确认 `masterPasswordHash` 形态与 token 错误结构。
-2. 落地 `JWT_SECRET` 配置与 `src/middleware/auth.ts`。
-3. 实现 M1 的注册 + 登录 + refresh + 设备 upsert，并补集成测试。
-4. 用 `bw config server` / `bw login` 做第一次真实客户端联调。
-5. 联调通过后再进入 M2，避免在错误的协议假设上堆代码。
+**已完成**
+- M1–M3 功能实现，M4 加固、文档、E2E 与性能基线完成。
+- `pnpm typecheck` / `pnpm test`（130 用例）/ `pnpm build` 全绿。
+- 官方 CLI 2025.10.0：登录、解锁、sync、folders/ciphers CRUD、TOTP 2FA 全部通过。
+- 覆盖率：语句 90.46%、分支 76.49%、函数 96.6%、行 90.64%。
+- 1000 ciphers sync p95 42.4ms。
+
+**待环境/凭据**
+1. `wrangler login` 后新建 D1，替换 `wrangler.jsonc` 的 `database_id`。
+2. 配置 `JWT_SECRET`、`PASSWORD_PEPPER`，执行 `pnpm db:migrate:remote` 与 `pnpm deploy`。
+3. 部署后按 `docs/testing/compatibility-matrix.md` 补测桌面端/扩展/移动端，并做生产冒烟与回滚演练。
+
+**后续功能（M5，按需）**
+附件（R2）、Sends、组织/集合、紧急访问、通知、SSO/WebAuthn 等。

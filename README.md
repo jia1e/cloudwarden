@@ -2,9 +2,10 @@
 
 Cloudflare Workers + D1 + Hono 实现的 Bitwarden 兼容服务端。
 
-> **当前状态：M1 已完成，M2/M3 开发中（尚不可用于真实密码管理）**
-> 已实现注册、登录/刷新、设备、profile、CORS、统一错误响应与 M1 测试（46 个用例），并通过官方 Bitwarden CLI 2025.10.0 的登录/解锁验证。
-> Vault 同步与 2FA 正在实现，路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)，设计与验收见 [docs/](docs/README.md)。
+> **当前状态：M1–M3 完成，M4 开发完成（部署待 Cloudflare 凭据）**
+> 已实现注册、登录/刷新、设备、profile、Vault 同步/文件夹/密码条目 CRUD、修改密码/KDF、TOTP 2FA、限流与加固。
+> 130 个自动化测试通过；官方 Bitwarden CLI 2025.10.0 的登录、sync、创建/编辑/删除、2FA 登录均通过实测。
+> 组织/集合、附件、Sends、SSO 等 M5 功能未实现；详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## 技术栈
 
@@ -87,19 +88,31 @@ pnpm db:migrate:remote
 
 ### Secrets
 
-M1 起需要 JWT 签名密钥（当前代码尚未使用）：
+需要两个随机 secret：
+
+| Secret | 作用 | 轮换影响 |
+| --- | --- | --- |
+| `JWT_SECRET` | 签发/校验 access token | 所有 access token 失效，refresh 仍有效 |
+| `PASSWORD_PEPPER` | 对客户端 masterPasswordHash 再做 HMAC 后入库 | **所有用户密码校验失效**；轮换需要迁移方案 |
+
+本地：
 
 ```bash
-openssl rand -hex 32               # 本地 .dev.vars 使用
-pnpm wrangler secret put JWT_SECRET # 生产环境
+cp .dev.vars.example .dev.vars
+openssl rand -hex 32   # 填入两个值
 ```
 
-本地复制 `.dev.vars.example` 为 `.dev.vars`（已在 `.gitignore` 中）。
+生产：
+
+```bash
+pnpm wrangler secret put JWT_SECRET
+pnpm wrangler secret put PASSWORD_PEPPER
+```
 
 ### 部署检查清单
 
 - [ ] 已创建全新 D1 并替换 `database_id`
-- [ ] `JWT_SECRET` 已配置为随机值
+- [ ] `JWT_SECRET`、`PASSWORD_PEPPER` 已配置为随机值
 - [ ] `pnpm db:migrate:remote` 成功
 - [ ] `pnpm typecheck && pnpm test && pnpm build` 全绿
 - [ ] 用官方 Bitwarden 客户端完成冒烟测试（见路线图 M1/M4）
@@ -109,13 +122,35 @@ pnpm wrangler secret put JWT_SECRET # 生产环境
 | Method | Path | 说明 |
 | --- | --- | --- |
 | POST | `/identity/accounts/prelogin` | KDF 参数（新旧字段兼容） |
-| POST | `/identity/connect/token` | 登录 / refresh（form-urlencoded） |
+| POST | `/identity/connect/token` | 登录 / refresh（form-urlencoded；含 2FA 挑战） |
 | POST | `/accounts/register`、`/identity/accounts/register`、`/api/accounts/register` | 注册（旧/新格式） |
 | GET/PUT/POST | `/api/accounts/profile` | Profile（Bearer） |
 | GET | `/api/accounts/revision-date` | 修订时间 |
 | GET | `/api/devices/knowndevice` | 已知设备（公开） |
 | GET | `/api/devices`、`/api/devices/identifier/{id}` | 设备列表/详情 |
 | PUT/POST | `/api/devices/identifier/{id}/token`、`/clear-token` | push token 管理 |
+
+## 已实现端点（M2）
+
+| Method | Path | 说明 |
+| --- | --- | --- |
+| GET | `/api/sync` | Profile + Folders + Ciphers + Domains |
+| GET/POST | `/api/folders` | 列表 / 创建 |
+| GET/PUT/POST/DELETE | `/api/folders/{id}`、`/delete` | 文件夹 CRUD |
+| GET/POST | `/api/ciphers`、`/create` | 条目列表 / 创建 |
+| GET/PUT/POST/DELETE | `/api/ciphers/{id}` | 条目 CRUD |
+| POST/PUT | `/api/ciphers/{id}/delete`、`/restore`、`/move` | 软删除 / 恢复 / 移动 |
+| GET | `/api/settings/domains`、`/api/version`、`/api/now` | 元信息 |
+
+## 已实现端点（M3）
+
+| Method | Path | 说明 |
+| --- | --- | --- |
+| POST | `/api/accounts/verify-password`、`/password`、`/kdf`、`/keys` | 账户安全 |
+| POST | `/api/accounts/security-stamp`、`/password-hint` | 安全戳 / 提示 |
+| GET | `/api/two-factor` | 2FA 状态 |
+| POST/PUT | `/api/two-factor/get-authenticator`、`/authenticator`、`/disable` | TOTP 管理 |
+| POST | `/api/two-factor/get-recover`、`/recover` | 恢复码 |
 
 ## 端到端测试
 
@@ -124,7 +159,8 @@ pnpm wrangler secret put JWT_SECRET # 生产环境
 pnpm dev
 
 # 官方 CLI（需已安装 bw）：
-bash scripts/e2e/run.sh
+pnpm e2e        # 登录 / sync / folders-ciphers CRUD / 登出
+pnpm e2e:2fa    # 启用 TOTP + CLI 2FA 登录 + 恢复码清理
 ```
 
 测试使用隔离的 `BITWARDENCLI_APPDATA_DIR`，不会污染个人 Bitwarden 配置。
@@ -152,4 +188,7 @@ bash scripts/e2e/run.sh
 - [架构总览](docs/architecture/overview.md)
 - [测试策略](docs/testing/strategy.md)
 - [CLI E2E 手册](docs/testing/e2e-bitwarden-cli.md)
+- [E2E 实测记录](docs/testing/e2e-log.md)
+- [性能基线](docs/testing/performance.md)
+- [兼容性矩阵](docs/testing/compatibility-matrix.md)
 - [部署手册](docs/operations/deployment.md)

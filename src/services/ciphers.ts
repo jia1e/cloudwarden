@@ -200,6 +200,9 @@ export function toCipherJson(row: CipherRow): Record<string, unknown> {
     Object: "cipher",
     Edit: true,
     ViewPassword: true,
+    // 官方 CLI 删除/恢复前会检查 permissions.delete / permissions.restore。
+    Permissions: { Delete: true, Restore: true },
+    CollectionIds: [],
     Key: row.key,
   };
 }

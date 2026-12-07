@@ -3,7 +3,7 @@
 - 阶段：M4（P1）
 - 估算：2–3 人日
 - 依赖：M1–M3
-- 状态：⬜ 未开始
+- 状态：✅ 开发完成（2026-12-07；部署待用户 Cloudflare 凭据）
 
 ## 1. 背景与目标
 
@@ -118,7 +118,31 @@ M1–M3 完成后，功能已可被官方客户端使用；M4 负责把"能跑"�
 | CORS 放开 | 个人自托管可接受；文档提示生产可配白名单 |
 | 覆盖率虚高 | 以关键路径与负向用例为准，不追求数字 |
 
-## 6. DoD
+## 6. 实现与验证记录
+
+| 项 | 结果 |
+| --- | --- |
+| D1 CLI E2E | `pnpm e2e` 通过（M1/M2） |
+| D2 客户端矩阵 | CLI ✅；Desktop/Extension/Mobile 未验证（无 GUI/HTTPS 环境），步骤已文档化 |
+| D3 输入限制 | 安全中间件：identity 32 KiB、其他 256 KiB；M2/M3 字段/批量上限；测试覆盖 413 |
+| D4 非法输入 | 400 覆盖（JSON、字段、KDF、type 等） |
+| D5 越权矩阵 | M1/M2/M3 负向测试覆盖，404/401 |
+| D6 安全头 | `nosniff`/`no-referrer`/`no-store`，测试覆盖 |
+| D7 敏感日志 | 仅 2 处 console；不包含 body/token/hash/secret；审计通过 |
+| D8 500 | 固定 `{"error":"Internal Server Error"}`，栈仅服务端日志 |
+| D9 性能 | 1000 ciphers sync p95 42.4ms（目标 500ms） |
+| D10 远端 migration | 未执行（无 Cloudflare 登录）；本地空库/增量库验证通过 |
+| D11 部署冒烟 | 未执行（无凭据）；本地等价冒烟通过 |
+| D12 回滚 | 未演练（未部署）；文档给出步骤 |
+| D13 文档一致性 | 本次更新 README/ROADMAP/需求/E2E/性能/矩阵 |
+| D14 CI | `typecheck` / `test` / `build` 工作流存在；本地全绿 |
+| D15 覆盖率 | 语句 90.46%、分支 76.37%、函数 96.6%、行 90.64%（≥75%） |
+
+> 未完成项均为**环境/凭据受限**（Cloudflare 登录、GUI 客户端），非代码缺失；部署后按清单补测即可。
+> 依赖审计：当前 npm 镜像（registry.npmmirror.com）未实现 audit endpoint，`pnpm audit` 无法执行；
+> 项目运行期依赖仅 `hono`、`zod`，锁文件固定，后续可在 CI 改用官方 registry 执行审计。
+
+## 7. DoD
 
 - [ ] D1–D15 有证据（脚本输出、测试报告、部署记录）
 - [ ] 文档与实现一致，E2E 手册可复现

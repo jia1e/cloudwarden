@@ -4,7 +4,7 @@
 - 估算：4–5 人日
 - 依赖：M1（鉴权、用户/设备）、ADR-0003、ADR-0004
 - 协议契约：[architecture/protocol.md](../architecture/protocol.md) 第 6 节
-- 状态：🟡 核心实现完成（B1–B15 集成测试通过；CLI E2E 待主工作区验证）
+- 状态：✅ 已完成（2026-12-07；B1–B15 测试通过，CLI E2E 通过）
 
 ## 1. 背景与目标
 
@@ -179,7 +179,15 @@
 | `lastKnownRevisionDate` 冲突语义 | MVP 先实现"落后则 409"，文档记录 |
 | 大 vault 超时 | 一次查询 + 限制单用户 cipher 数（M4 观察） |
 
-## 8. DoD
+## 8. 实现与验证记录
+
+- 集成测试：`tests/m2-sync.spec.ts`（7）、`tests/m2-folders.spec.ts`（7）、`tests/m2-ciphers.spec.ts`（18），共 32 例通过。
+- CLI E2E：`pnpm e2e` 覆盖创建文件夹/条目、编辑、删除、sync 反射；详见 `docs/testing/e2e-log.md`。
+- 性能：1000 ciphers sync p95 42.4ms（本地）。
+- E2E 发现并修复：cipher 响应补 `Permissions`；vault 写操作推进 `users.updated_at`（否则 CLI 跳过 sync）。
+- 查询数：sync 固定 4 次 D1 查询（鉴权、2FA 状态、cipher JOIN、folders），与 cipher 数量无关。
+
+## 9. DoD
 
 - [ ] `pnpm typecheck` / `pnpm test` 通过
 - [ ] B1–B19 有自动化或 E2E 证据

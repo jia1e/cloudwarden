@@ -151,8 +151,9 @@ describe("GET /api/sync", () => {
     const spy = vi.spyOn(env.DB, "prepare");
     const res = await get("/api/sync", token);
     expect(res.status).toBe(200);
-    // 鉴权 1 + cipher/folder JOIN 1 + folders 1 = 3，证明没有按 cipher 逐条查询。
-    expect(spy.mock.calls.length).toBe(3);
+    // 鉴权 1 + 2FA 状态 1 + cipher/folder JOIN 1 + folders 1 = 4，
+    // 证明没有按 cipher 逐条查询（N 条 cipher 仍固定 4 次）。
+    expect(spy.mock.calls.length).toBe(4);
   });
 });
 

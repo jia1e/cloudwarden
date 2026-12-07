@@ -20,6 +20,7 @@ import {
   type CipherRow,
 } from "../services/ciphers";
 import { getDb } from "../services/db";
+import { touchUserRevision } from "../services/users";
 import { folderExistsForUser } from "../services/folders";
 
 const cipherTypeSchema = z.number().int().min(1).max(5);
@@ -181,6 +182,7 @@ export async function createCipher(c: Context<AppEnv>): Promise<Response> {
     folderId: body.folderId ?? null,
   });
 
+  await touchUserRevision(db, user.userId);
   return c.json(toCipherJson(cipher));
 }
 
@@ -235,27 +237,34 @@ export async function updateCipher(c: Context<AppEnv>): Promise<Response> {
     folderChanged,
   });
 
+  await touchUserRevision(db, user.userId);
   return c.json(toCipherJson(updated));
 }
 
 export async function softDeleteCipher(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const existing = await findCipherOr404(c, true);
-  const deleted = await softDeleteCipherRow(getDb(c), user.userId, existing);
+  const db = getDb(c);
+  const deleted = await softDeleteCipherRow(db, user.userId, existing);
+  await touchUserRevision(db, user.userId);
   return c.json(toCipherJson(deleted));
 }
 
 export async function restoreCipher(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const existing = await findCipherOr404(c, true);
-  const restored = await restoreCipherRow(getDb(c), user.userId, existing);
+  const db = getDb(c);
+  const restored = await restoreCipherRow(db, user.userId, existing);
+  await touchUserRevision(db, user.userId);
   return c.json(toCipherJson(restored));
 }
 
 export async function deleteCipher(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const existing = await findCipherOr404(c, true);
-  await deleteCipherRow(getDb(c), user.userId, existing.uuid);
+  const db = getDb(c);
+  await deleteCipherRow(db, user.userId, existing.uuid);
+  await touchUserRevision(db, user.userId);
   return c.body(null, 204);
 }
 
@@ -275,6 +284,7 @@ export async function moveCiphers(c: Context<AppEnv>): Promise<Response> {
       throw ApiError.notFound();
     }
     await moveCipherRows(db, user.userId, refs, body.folderId);
+    await touchUserRevision(db, user.userId);
   }
 
   return c.body(null, 204);
@@ -292,6 +302,7 @@ export async function deleteCiphers(c: Context<AppEnv>): Promise<Response> {
       throw ApiError.notFound();
     }
     await softDeleteCipherRows(db, user.userId, refs);
+    await touchUserRevision(db, user.userId);
   }
 
   return c.body(null, 204);

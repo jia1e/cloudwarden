@@ -3,7 +3,7 @@
 - 阶段：M3（P1）
 - 估算：3–4 人日
 - 依赖：M1（身份/会话）、ADR-0002、ADR-0005、ADR-0006
-- 状态：🟨 实现与集成测试完成（CLI E2E 由主工作区验证）
+- 状态：✅ 已完成（2026-12-07；C1–C20 测试/CLI E2E 通过）
 
 ## 1. 背景与目标
 
@@ -219,7 +219,14 @@ ALTER TABLE devices ADD COLUMN twofactor_remember TEXT;
 | 限流写放大 | 正常使用频率低；M4 观察 D1 写指标 |
 | CLI 不调用撤销端点 | 用 refresh 接口直接验证撤销；文档说明本地登出行为 |
 
-## 8. DoD
+## 8. 实现与验证记录
+
+- 集成/单元测试：`tests/m3-account-security.spec.ts`（12）、`m3-twofactor.spec.ts`（15）、`m3-totp.spec.ts`（20）、`m3-rate-limit.spec.ts`（5），共 52 例通过。
+- CLI E2E：`pnpm e2e:2fa` 完成启用 TOTP→无码挑战→`bw login --method 0`→恢复码清理；详见 `docs/testing/e2e-log.md`。
+- 限流：D1 固定窗口；测试通过 `beforeEach` 清空计数保证隔离。
+- 已知：2FA secret 明文存储（ADR-0006）；恢复码登录不轮换 security_stamp；过期限流行仅惰性清理。
+
+## 9. DoD
 
 - [ ] `pnpm typecheck` / `pnpm test` 通过
 - [ ] C1–C20 有测试或 E2E 证据
