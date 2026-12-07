@@ -172,7 +172,7 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 
 | 项 | 值 |
 | --- | --- |
-| Worker | `cloudwarden-prod` |
+| Worker | `cloudwarden-prod`（`wrangler.jsonc` 已使用该名称） |
 | URL | https://cloudwarden-prod.jia1e.workers.dev |
 | D1 | 复用空的 `cloudwarden-db`（`c22a1c05-82ba-49f8-9db0-56061ebcb3e6`），已应用 0001–0006 |
 | Secrets | `JWT_SECRET`、`PASSWORD_PEPPER` 已配置；备份在 `~/cloudwarden-deploy-secrets-20261208-042125.env`（chmod 600） |
@@ -182,5 +182,5 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 ### 说明
 
 - 原 `cloudwarden` Worker 存在旧 Durable Object 类 `CloudWarden`，直接覆盖会报 10064；本次新建 `cloudwarden-prod`，未动旧 Worker。
-- 因 R2 未启用，部署使用了临时配置（移除 `r2_buckets` 后执行 `wrangler deploy`）。启用 R2 并创建 `cloudwarden-attachments` 后，用仓库内 `wrangler.jsonc` 重新部署即可恢复附件/Sends 文件能力。
+- 因 R2 未启用，部署使用了临时配置（移除 `r2_buckets` 后执行 `wrangler deploy`）。启用 R2 并创建 `cloudwarden-attachments` 后，直接执行 `pnpm deploy`（`wrangler.jsonc` 已配置 `cloudwarden-prod` 与 R2 binding）即可恢复附件/Sends 文件能力。
 - 现有 `~/.cloudflared/config.yml` 指向的 tunnel UUID `6315…` 已不存在；实际 tunnel `gomoku`（`6562…`）无活动连接，hostname `mariosmushroom.daydayhappy.fun` 尚未接入本 Worker。

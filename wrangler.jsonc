@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "cloudwarden",
+  // 旧 Worker `cloudwarden` 含遗留 Durable Object 类 CloudWarden，覆盖部署会报 10064；
+  // 使用新名称部署，避免影响旧 Worker。
+  "name": "cloudwarden-prod",
   "main": "src/index.ts",
   "compatibility_date": "2025-12-01",
   "vars": {
