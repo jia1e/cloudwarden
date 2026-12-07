@@ -123,4 +123,6 @@ export interface TokenRequest {
   passwordHashB64?: string;
   email?: string;
   otp?: string;
+  /** 设备授权登录：POST /api/auth-requests 返回的请求 id。 */
+  authRequest?: string;
 }

@@ -10,6 +10,11 @@ import { parseJson } from "../lib/validation";
 import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
 import { issueSendAccessToken } from "./sends";
 import { getDb } from "../services/db";
+import {
+  findAuthRequestByIdAndUser,
+  isAuthRequestLoginValid,
+  markAuthRequestUsed,
+} from "../services/auth-requests";
 import { verifyPasswordWithRotation } from "../services/password-rotation";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -124,6 +129,7 @@ function normalizeTokenRequest(body: Record<string, unknown>): TokenRequest {
     passwordHashB64: pickString(body, "password_hash_b64", "passwordHashB64"),
     email: pickString(body, "email"),
     otp: pickString(body, "otp"),
+    authRequest: pickString(body, "authRequest", "auth_request", "authrequest"),
   };
 }
 
@@ -323,10 +329,28 @@ async function passwordLogin(
   const db = getDb(c);
   const user = await findUserByEmail(db, username);
 
-  // 用户不存在与密码错误返回同一消息，避免邮箱枚举。
-  const passwordValid = user ? await verifyPasswordWithRotation(c, user, password) : false;
-  if (!user || !passwordValid) {
-    throw ApiError.badRequest("Username or password is incorrect. Try again");
+  // 设备授权登录：password 字段实际是 accessCode，不校验主密码。
+  // 与 Vaultwarden 一致，authRequest 存在时不会回退到普通密码登录。
+  const authRequestId = request.authRequest;
+  if (authRequestId) {
+    const authRequest = user
+      ? await findAuthRequestByIdAndUser(db, authRequestId, user.uuid)
+      : null;
+    const valid =
+      authRequest !== null &&
+      user !== null &&
+      (await isAuthRequestLoginValid(authRequest, password, getClientIp(c)));
+    if (!authRequest || !user || !valid) {
+      throw ApiError.badRequest("Username or access code is incorrect. Try again");
+    }
+  } else {
+    // 用户不存在与密码错误返回同一消息，避免邮箱枚举。
+    const passwordValid = user
+      ? await verifyPasswordWithRotation(c, user, password)
+      : false;
+    if (!user || !passwordValid) {
+      throw ApiError.badRequest("Username or password is incorrect. Try again");
+    }
   }
   if (user.enabled !== 1) {
     throw ApiError.badRequest("This user has been disabled");
@@ -371,6 +395,12 @@ async function passwordLogin(
       },
       400
     );
+  }
+
+  // 与 Vaultwarden 一致：auth request 在通过 2FA 之后才标记为已使用，
+  // 避免 2FA 挑战消耗掉唯一一次登录机会。
+  if (authRequestId && !(await markAuthRequestUsed(db, authRequestId))) {
+    throw ApiError.badRequest("Username or access code is incorrect. Try again");
   }
 
   const scope = request.scope ?? "api offline_access";

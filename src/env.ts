@@ -21,6 +21,10 @@ export interface AppBindings extends CloudflareBindings {
   ATTACHMENT_USER_QUOTA_BYTES?: string;
   SEND_MAX_BYTES?: string;
   SEND_USER_QUOTA_BYTES?: string;
+  /** 邮件供应商开关；默认关闭，邀请/通知端点会返回明确错误。 */
+  MAIL_ENABLED?: string;
+  MAIL_WEBHOOK_URL?: string;
+  MAIL_FROM?: string;
 }
 
 export interface AppEnv {
