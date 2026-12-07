@@ -15,6 +15,10 @@ export interface AppBindings extends CloudflareBindings {
   RATE_LIMIT_PRELOGIN_IP?: string;
   RATE_LIMIT_REGISTER_IP?: string;
   RATE_LIMIT_2FA_USER?: string;
+  /** 邮件供应商开关；默认关闭，邀请/通知端点会返回明确错误。 */
+  MAIL_ENABLED?: string;
+  MAIL_WEBHOOK_URL?: string;
+  MAIL_FROM?: string;
 }
 
 export interface AppEnv {

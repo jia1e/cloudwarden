@@ -118,4 +118,6 @@ export interface TokenRequest {
   twoFactorToken?: string;
   twoFactorRemember?: number;
   refreshToken?: string;
+  /** 设备授权登录：POST /api/auth-requests 返回的请求 id。 */
+  authRequest?: string;
 }

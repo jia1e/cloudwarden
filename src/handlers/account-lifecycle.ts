@@ -99,6 +99,9 @@ export async function deleteAccount(c: Context<AppEnv>): Promise<Response> {
     db.prepare("DELETE FROM sessions WHERE user_uuid = ?").bind(user.uuid),
     db.prepare("DELETE FROM devices WHERE user_uuid = ?").bind(user.uuid),
     db.prepare("DELETE FROM user_signature_key_pairs WHERE user_uuid = ?").bind(user.uuid),
+    // P3：删除账号时清理设备授权与紧急访问（grantor 或 grantee 任一侧）。
+    db.prepare("DELETE FROM auth_requests WHERE user_uuid = ?").bind(user.uuid),
+    db.prepare("DELETE FROM emergency_access WHERE grantor_uuid = ? OR grantee_uuid = ?").bind(user.uuid, user.uuid),
     db.prepare("DELETE FROM users WHERE uuid = ?").bind(user.uuid),
   ]);
   return c.json({});

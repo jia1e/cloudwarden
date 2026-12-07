@@ -6,7 +6,9 @@ import { prelogin, register } from "../handlers/identity";
 import { SERVER_VERSION } from "../lib/version";
 import { accountRoutes } from "./account";
 import { accountSecurityRoutes } from "./account-security";
+import { authRequestRoutes } from "./auth-requests";
 import { deviceRoutes } from "./devices";
+import { emergencyAccessRoutes } from "./emergency-access";
 import { twoFactorRoutes } from "./two-factor";
 import { vaultRoutes } from "./vault";
 
@@ -27,3 +29,5 @@ apiRoutes.route("/", deviceRoutes);
 apiRoutes.route("/", vaultRoutes);
 apiRoutes.route("/", accountSecurityRoutes);
 apiRoutes.route("/", twoFactorRoutes);
+apiRoutes.route("/", authRequestRoutes);
+apiRoutes.route("/", emergencyAccessRoutes);
