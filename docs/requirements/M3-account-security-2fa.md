@@ -3,7 +3,7 @@
 - 阶段：M3（P1）
 - 估算：3–4 人日
 - 依赖：M1（身份/会话）、ADR-0002、ADR-0005、ADR-0006
-- 状态：⬜ 未开始
+- 状态：🟨 实现与集成测试完成（CLI E2E 由主工作区验证）
 
 ## 1. 背景与目标
 
@@ -226,3 +226,13 @@ ALTER TABLE devices ADD COLUMN twofactor_remember TEXT;
 - [ ] migration 0002 可在空库/已有库执行
 - [ ] 文档与实现一致
 - [ ] 无敏感日志
+
+## 9. 实现说明（feat/m3-2fa 分支）
+
+- TOTP：`src/lib/totp.ts` 使用 WebCrypto HMAC-SHA1；Base32 无填充；`verifyTotp` 允许 ±1 时间步，并要求命中的时间步严格大于 `last_used`。
+- `userVerificationToken`：格式 `uvt1.<base64url(u|uuid|key|enabled|exp)>.<HMAC-SHA256>`，HMAC 输入带 `cloudwarden:2fa-uvt:` 前缀，5 分钟有效。不是 JWT，无法通过 Bearer 鉴权。
+- 恢复码：激活时生成 20 字节 Base32 恢复码；`recover` 规范化为大写并去空白后做常量时间比较。
+- 限流：`src/services/rate-limit.ts` 使用 D1 固定窗口 UPSERT；D1 异常 fail-open；IP 取 `CF-Connecting-IP`，缺省 `local`。登录 2FA 校验失败按 `2fa:user:<uuid>` 计数。
+- 注册限流在字段校验与重复账号检查通过后计数，使无效请求不消耗注册配额。
+- password-hint：提供 `masterPasswordHash` 时校验；兼容仅 `{hint}` 的旧请求体（依赖 Bearer 会话鉴权）。hint 上限 50，空字符串清空提示。
+- 已知限制：profile 响应不包含 `PublicKey`（M1 既有契约），公钥更新可通过 DB 验证；2FA 激活依赖密码 + `userVerificationToken`，未额外计入 2FA 限流。
