@@ -80,6 +80,6 @@ _待补充：TOTP 启用、CLI `--method 0` 登录、恢复码、限流。_
 - CLI 全流程：`pnpm e2e`（登录→sync→folders/ciphers CRUD→登出）通过。
 - 2FA：`pnpm e2e:2fa` 通过。
 - 性能：1000 ciphers sync p95 **42.4ms**（本地 D1，20 次采样）。
-- 覆盖率：语句 90.46%、分支 76.37%、函数 96.6%、行 90.64%。
+- 覆盖率：语句 90.46%、分支 76.49%、函数 96.6%、行 90.64%。
 - 桌面端/扩展/移动端：当前环境无 GUI/HTTPS 域名，未验证；步骤见 `compatibility-matrix.md`。
 - 部署：未执行（Wrangler 未登录 Cloudflare）；部署手册与清单已就绪，本地等价冒烟通过。
