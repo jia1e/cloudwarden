@@ -570,8 +570,23 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
   const securityState = accountKeys ? asObject(accountKeys.securityState) : null;
 
   const clientHash =
-    pickString(body, "masterPasswordHash", "master_password_hash") ??
-    (authentication ? pickString(authentication, "hash") : undefined);
+    pickString(
+      body,
+      "masterPasswordHash",
+      "master_password_hash",
+      "masterPasswordAuthenticationHash",
+      "master_password_authentication_hash"
+    ) ??
+    (authentication
+      ? pickString(
+          authentication,
+          "hash",
+          "masterPasswordHash",
+          "master_password_hash",
+          "masterPasswordAuthenticationHash",
+          "master_password_authentication_hash"
+        )
+      : undefined);
   const key =
     pickString(body, "key") ??
     (unlock ? pickString(unlock, "key", "masterKeyWrappedUserKey") : undefined);
@@ -625,6 +640,12 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
     (nestedKdf ? pickNumber(nestedKdf, "parallelism") : undefined);
 
   if (!clientHash) {
+    console.warn(
+      "[cloudwarden] registration missing master password hash; body keys=%s auth keys=%s unlock keys=%s",
+      Object.keys(body).join(","),
+      authentication ? Object.keys(authentication).join(",") : "-",
+      unlock ? Object.keys(unlock).join(",") : "-"
+    );
     throw ApiError.badRequest("masterPasswordHash cannot be blank");
   }
   if (!key) {
@@ -643,7 +664,10 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
     signedPublicKey,
     securityState: securityState ? (pickString(securityState, "securityState") ?? null) : null,
     securityVersion: securityState ? (pickNumber(securityState, "securityVersion") ?? 2) : null,
-    keyId: pickString(body, "keyId", "key_id") ?? null,
+    keyId:
+      pickString(body, "keyId", "key_id") ??
+      (unlock ? pickString(unlock, "containedKeyId", "contained_key_id") : undefined) ??
+      null,
     signatureKeyPair,
   };
 }

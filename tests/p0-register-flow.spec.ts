@@ -62,6 +62,27 @@ describe("registration verification flow (iOS 2026.11+)", () => {
     expect(res.status).toBe(400);
   });
 
+  it("accepts iOS masterPasswordAuthenticationHash alias", async () => {
+    const email = "ios-alias@example.com";
+    const token = await sendVerification(email, "iOS Alias");
+    const hash = await computeClientHash(email, "password123", 100_000);
+    const res = await postJson("/identity/accounts/register/finish", {
+      email,
+      emailVerificationToken: token,
+      masterPasswordAuthentication: {
+        masterPasswordAuthenticationHash: hash,
+        salt: email,
+        kdf: KDF,
+      },
+      masterPasswordUnlock: { masterKeyWrappedUserKey: "ios-alias-key", salt: email, kdf: KDF },
+    });
+    expect(res.status).toBe(200);
+    const row = await env.DB.prepare("SELECT key FROM users WHERE email = ?")
+      .bind(email)
+      .first<{ key: string }>();
+    expect(row?.key).toBe("ios-alias-key");
+  });
+
   it("keeps the legacy /api/accounts/register path working", async () => {
     const email = "legacy-ios@example.com";
     const hash = await computeClientHash(email, "password123", 100_000);
