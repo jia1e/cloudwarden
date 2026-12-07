@@ -4,12 +4,14 @@ import { logger } from "hono/logger";
 import type { AppEnv } from "./env";
 import { register } from "./handlers/identity";
 import { ApiError } from "./lib/errors";
+import { hardeningMiddleware } from "./middleware/security";
 import { apiRoutes } from "./routes/api";
 import { identityRoutes } from "./routes/identity";
 
 export const app = new Hono<AppEnv>();
 
 app.use("*", logger());
+app.use("*", hardeningMiddleware);
 app.use(
   "*",
   cors({

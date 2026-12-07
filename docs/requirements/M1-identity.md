@@ -4,7 +4,7 @@
 - 估算：3–4 人日
 - 依赖：ADR-0001、ADR-0002、ADR-0004
 - 协议契约：[architecture/protocol.md](../architecture/protocol.md)
-- 状态：⬜ 未开始
+- 状态：✅ 已完成（2026-12-07）
 
 ## 1. 背景与目标
 
@@ -170,7 +170,14 @@ BITWARDENCLI_APPDATA_DIR=/tmp/cw-bw bw logout
 | 免费版 10ms CPU | 登录路径仅 HMAC + D1 查询；禁止 KDF |
 | 响应字段大小写 | 以 protocol 文档为准；客户端兼容仅作兜底 |
 
-## 8. 完成定义（DoD）
+## 8. 实现与验证记录
+
+- 测试：46 个用例通过（M1 集成 + crypto/JWT 单元 + M4 加固基线）。
+- CLI 2025.10.0：`bw config server` → `bw login e2e2@example.com ... --raw` → `BW_SESSION=... bw status` 返回 `unlocked`。
+- 密钥材料：`scripts/e2e/lib/bitwarden-crypto.mjs` 生成与客户端一致的 masterPasswordHash、master-key 加密 user key 与 RSA 私钥。
+- 已在 `feat/m2-vault`、`feat/m3-2fa` worktree 中复用本阶段基础层。
+
+## 8.1 完成定义（DoD）
 
 - [ ] 代码通过 `pnpm typecheck`
 - [ ] `tests/m1-*.spec.ts` 全部通过（A1–A23 有映射）

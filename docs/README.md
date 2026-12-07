@@ -30,10 +30,10 @@
 | 阶段 | 状态 | 文档 |
 | --- | --- | --- |
 | M0 脚手架 | ✅ 完成 | [ROADMAP.md](ROADMAP.md) |
-| M1 身份与会话 | 🚧 开发中 | [requirements/M1-identity.md](requirements/M1-identity.md) |
-| M2 Vault 核心 | ⏳ 待开发 | [requirements/M2-vault.md](requirements/M2-vault.md) |
-| M3 账户安全与 2FA | ⏳ 待开发 | [requirements/M3-account-security-2fa.md](requirements/M3-account-security-2fa.md) |
-| M4 加固与发布 | ⏳ 待开发 | [requirements/M4-hardening-release.md](requirements/M4-hardening-release.md) |
+| M1 身份与会话 | ✅ 完成 | [requirements/M1-identity.md](requirements/M1-identity.md) |
+| M2 Vault 核心 | 🚧 并行开发中 | [requirements/M2-vault.md](requirements/M2-vault.md) |
+| M3 账户安全与 2FA | 🚧 并行开发中 | [requirements/M3-account-security-2fa.md](requirements/M3-account-security-2fa.md) |
+| M4 加固与发布 | 🚧 进行中 | [requirements/M4-hardening-release.md](requirements/M4-hardening-release.md) |
 
 ## 写作规范
 

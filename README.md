@@ -2,9 +2,9 @@
 
 Cloudflare Workers + D1 + Hono 实现的 Bitwarden 兼容服务端。
 
-> **当前状态：M0 脚手架（不可用于真实密码管理）**
-> 已实现健康检查、`/api/config`、`/identity/accounts/prelogin`、CORS、统一错误响应和 D1 schema。
-> 注册、登录、Vault、同步等功能尚未实现，路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> **当前状态：M1 已完成，M2/M3 开发中（尚不可用于真实密码管理）**
+> 已实现注册、登录/刷新、设备、profile、CORS、统一错误响应与 M1 测试（46 个用例），并通过官方 Bitwarden CLI 2025.10.0 的登录/解锁验证。
+> Vault 同步与 2FA 正在实现，路线图见 [docs/ROADMAP.md](docs/ROADMAP.md)，设计与验收见 [docs/](docs/README.md)。
 
 ## 技术栈
 
@@ -24,6 +24,7 @@ Cloudflare Workers + D1 + Hono 实现的 Bitwarden 兼容服务端。
 
 ```bash
 pnpm install
+cp .dev.vars.example .dev.vars   # 本地 secrets；生产用 wrangler secret
 pnpm db:migrate:local
 pnpm dev
 ```
@@ -51,6 +52,7 @@ curl -X POST http://127.0.0.1:8787/identity/accounts/prelogin \
 | `pnpm cf-typegen` | 重新生成 `worker-configuration.d.ts` |
 | `pnpm deploy` | 部署到 Cloudflare（部署前见下文） |
 | `pnpm db:migrate:remote` | 对远端 D1 应用 migration |
+| `pnpm e2e` | 对本地 Worker 运行官方 CLI 端到端测试 |
 
 ## 目录结构
 
@@ -102,6 +104,31 @@ pnpm wrangler secret put JWT_SECRET # 生产环境
 - [ ] `pnpm typecheck && pnpm test && pnpm build` 全绿
 - [ ] 用官方 Bitwarden 客户端完成冒烟测试（见路线图 M1/M4）
 
+## 已实现端点（M1）
+
+| Method | Path | 说明 |
+| --- | --- | --- |
+| POST | `/identity/accounts/prelogin` | KDF 参数（新旧字段兼容） |
+| POST | `/identity/connect/token` | 登录 / refresh（form-urlencoded） |
+| POST | `/accounts/register`、`/identity/accounts/register`、`/api/accounts/register` | 注册（旧/新格式） |
+| GET/PUT/POST | `/api/accounts/profile` | Profile（Bearer） |
+| GET | `/api/accounts/revision-date` | 修订时间 |
+| GET | `/api/devices/knowndevice` | 已知设备（公开） |
+| GET | `/api/devices`、`/api/devices/identifier/{id}` | 设备列表/详情 |
+| PUT/POST | `/api/devices/identifier/{id}/token`、`/clear-token` | push token 管理 |
+
+## 端到端测试
+
+```bash
+# 另开终端启动 Worker
+pnpm dev
+
+# 官方 CLI（需已安装 bw）：
+bash scripts/e2e/run.sh
+```
+
+测试使用隔离的 `BITWARDENCLI_APPDATA_DIR`，不会污染个人 Bitwarden 配置。
+
 ## 测试说明
 
 - 测试运行在真实 Workers 运行时中，D1 为本地 Miniflare 实例。
@@ -119,4 +146,10 @@ pnpm wrangler secret put JWT_SECRET # 生产环境
 
 ## 文档
 
+- [文档索引](docs/README.md)
 - [实现路线图](docs/ROADMAP.md)
+- [协议契约](docs/architecture/protocol.md)
+- [架构总览](docs/architecture/overview.md)
+- [测试策略](docs/testing/strategy.md)
+- [CLI E2E 手册](docs/testing/e2e-bitwarden-cli.md)
+- [部署手册](docs/operations/deployment.md)
