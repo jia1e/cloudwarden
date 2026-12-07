@@ -2,7 +2,9 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import {
   disableTwoFactor,
+  emailTwoFactorUnavailable,
   getAuthenticator,
+  getDeviceVerificationSettings,
   getRecoverCode,
   listTwoFactor,
   recoverAccount,
@@ -26,3 +28,13 @@ twoFactorRoutes.put("/two-factor/disable", authMiddleware, disableTwoFactor);
 twoFactorRoutes.post("/two-factor/get-recover", authMiddleware, getRecoverCode);
 
 twoFactorRoutes.post("/two-factor/recover", recoverAccount);
+twoFactorRoutes.get(
+  "/two-factor/get-device-verification-settings",
+  authMiddleware,
+  getDeviceVerificationSettings
+);
+twoFactorRoutes.post("/two-factor/send-email-login", emailTwoFactorUnavailable);
+twoFactorRoutes.post("/two-factor/get-email", authMiddleware, emailTwoFactorUnavailable);
+twoFactorRoutes.post("/two-factor/send-email", authMiddleware, emailTwoFactorUnavailable);
+twoFactorRoutes.put("/two-factor/email", authMiddleware, emailTwoFactorUnavailable);
+twoFactorRoutes.delete("/two-factor/email", authMiddleware, emailTwoFactorUnavailable);

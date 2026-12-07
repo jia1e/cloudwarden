@@ -100,7 +100,7 @@
 | PUT | `/api/ciphers/{id}/archive`、`/api/ciphers/archive` | 归档；支持批量 |
 | PUT | `/api/ciphers/{id}/unarchive`、`/api/ciphers/unarchive` | 取消归档 |
 | PUT | `/api/ciphers/restore` | 批量恢复（当前只有单条） |
-| POST | `/api/ciphers/purge` | 永久删除回收站条目（支持 `organizationId` 参数；个人忽略） |
+| POST | `/api/ciphers/purge` | 校验密码/OTP 后清空当前用户全部 cipher 与 folder（Vaultwarden 个人 vault purge 语义） |
 | POST/PUT | `/api/settings/domains` | 写入等价域名；请求 `equivalentDomains`/`excludedGlobalEquivalentDomains`，成功返回 `{}` |
 
 要求：
@@ -205,7 +205,7 @@ P2 只做：
 | C7 | KDF 修改 | 参数校验；旧客户端仍可登录；无服务端慢哈希 |
 | C8 | Cipher 导入 | 成功导入 folders/ciphers；失败回滚；超限报错 |
 | C9 | Partial/归档 | 只改指定字段；归档/取消归档；批量恢复；sync 反映 archivedDate |
-| C10 | Purge | 仅删除已软删除条目；越权/未删除返回 404/400 |
+| C10 | Purge | 密码/OTP 校验后清空个人 vault；未认证/错误密码返回 400/401 |
 | C11 | 2FA remember | 勾选后返回 TwoFactorToken；provider 5 可登录；关闭 2FA 后失效 |
 | C12 | 邮箱 2FA | 启用/发送/校验/关闭；未配置邮件时明确失败 |
 | C13 | 设备验证/OTP | 设置读取；受保护操作 OTP 流程通过 |

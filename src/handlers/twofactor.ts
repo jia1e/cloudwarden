@@ -393,3 +393,17 @@ export async function recoverAccount(c: Context<AppEnv>): Promise<Response> {
     buildTokenResponse(user, accessToken, refreshToken, scope, signatureKeyPair)
   );
 }
+
+/** GET /api/two-factor/get-device-verification-settings（邮件未配置时保持一致默认值）。 */
+export async function getDeviceVerificationSettings(c: Context<AppEnv>): Promise<Response> {
+  return c.json({
+    isDeviceVerificationSectionEnabled: false,
+    unknownDeviceVerificationEnabled: false,
+    object: "deviceVerificationSettings",
+  });
+}
+
+/** 邮箱 2FA 未配置邮件供应商时的统一错误。 */
+export async function emailTwoFactorUnavailable(_c: Context<AppEnv>): Promise<Response> {
+  throw ApiError.badRequest("Email is not configured on this server");
+}

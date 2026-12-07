@@ -27,7 +27,15 @@ pnpm wrangler d1 create cloudwarden-db
 
 > 不要复用旧库：旧 schema 与本项目 migration 不兼容，会出现 `table already exists`。
 
-### 2.2 配置 secrets
+### 2.2 创建 R2（附件/Sends）
+
+```bash
+pnpm wrangler r2 bucket create cloudwarden-attachments
+```
+
+`wrangler.jsonc` 已声明 binding `ATTACHMENTS`；本地会由 Miniflare 模拟。若不需要附件，可删除该 binding 并在 config 中关闭相关能力。
+
+### 2.3 配置 secrets
 
 ```bash
 openssl rand -hex 32   # JWT_SECRET
@@ -36,11 +44,20 @@ pnpm wrangler secret put JWT_SECRET
 pnpm wrangler secret put PASSWORD_PEPPER
 ```
 
+可选轮换密钥：`JWT_SECRET_PREVIOUS`、`PASSWORD_PEPPER_PREVIOUS`（见第 7 节）。
+
 本地开发复制 `.dev.vars.example` 为 `.dev.vars` 并填入相同的键（值可不同）。
 
 **pepper 丢失 = 所有用户无法登录**；必须存入密码管理器/密钥库，禁止提交仓库。
 
-### 2.3 远端 migration
+注册开关与 CORS 通过 `wrangler.jsonc` 的 `vars` 配置：
+
+- `SIGNUPS_ALLOWED=true|false`：首账号创建后建议改为 `false` 并重新部署。
+- `SIGNUPS_DOMAINS_WHITELIST`：逗号分隔域名；空或 `*` 不限制。
+- `CORS_ALLOWED_ORIGINS`：逗号分隔 Origin；空或 `*` 允许所有。
+- `RATE_LIMIT_*`：覆盖默认限流阈值（见 `docs/improvements/P1-production-security.md`）。
+
+### 2.4 远端 migration
 
 ```bash
 pnpm db:migrate:remote
@@ -49,7 +66,7 @@ pnpm db:migrate:remote
 
 确认输出包含全部 migration 且状态为 success。
 
-### 2.4 部署
+### 2.5 部署
 
 ```bash
 pnpm deploy
@@ -57,7 +74,7 @@ pnpm deploy
 
 记录输出的 Worker URL；若使用自定义域名，先在 Cloudflare Dashboard 绑定并等待证书生效。
 
-### 2.5 冒烟
+### 2.6 冒烟
 
 ```bash
 curl -s https://<domain>/api/config | head
@@ -73,7 +90,9 @@ BITWARDENCLI_APPDATA_DIR=/tmp/cw-prod bw sync
 - [ ] `pnpm typecheck && pnpm test && pnpm build` 全绿
 - [ ] 新 migration 已在本地空库验证
 - [ ] `JWT_SECRET`、`PASSWORD_PEPPER` 已配置且未变更（除非计划轮换）
-- [ ] 部署前已做 D1 导出备份
+- [ ] 已创建 R2 bucket（附件/Sends 需要）
+- [ ] 注册开关/CORS/限流配置符合预期
+- [ ] 部署前已做 D1 导出备份（`pnpm release:backup`）
 - [ ] 部署后 CLI 冒烟通过
 - [ ] 观察 5 分钟错误率/CPU；`wrangler tail` 无异常
 
@@ -131,8 +150,8 @@ pnpm wrangler rollback <deployment-id>
 
 | Secret | 影响 | 步骤 |
 | --- | --- | --- |
-| `JWT_SECRET` | 所有 access token 失效（refresh 仍有效） | 更新 secret → 部署/生效 → 客户端刷新或重新登录 |
-| `PASSWORD_PEPPER` | 所有用户密码校验失效 | **需迁移方案**：双 pepper 校验（旧+新）→ 用户登录时逐步重写 → 移除旧 pepper。MVP 未实现自动迁移，轮换前必须评估 |
+| `JWT_SECRET` | 所有 access token 失效（refresh 仍有效） | 新值写入 `JWT_SECRET`，旧值写入 `JWT_SECRET_PREVIOUS`；等待 2h 后删除 previous |
+| `PASSWORD_PEPPER` | 所有用户密码校验失效 | 新值写入 `PASSWORD_PEPPER`，旧值写入 `PASSWORD_PEPPER_PREVIOUS`；登录时自动重写；全部用户迁移后删除 previous |
 
 ## 8. 成本与限额
 

@@ -4,7 +4,6 @@ import {
   changeKdf,
   changePassword,
   rotateSecurityStamp,
-  updateKeys,
   updatePasswordHint,
   verifyPassword,
 } from "../handlers/account-security";
@@ -19,6 +18,5 @@ export const accountSecurityRoutes = new Hono<AppEnv>();
 accountSecurityRoutes.post("/accounts/verify-password", authMiddleware, verifyPassword);
 accountSecurityRoutes.post("/accounts/password", authMiddleware, changePassword);
 accountSecurityRoutes.post("/accounts/kdf", authMiddleware, changeKdf);
-accountSecurityRoutes.post("/accounts/keys", authMiddleware, updateKeys);
 accountSecurityRoutes.post("/accounts/security-stamp", authMiddleware, rotateSecurityStamp);
 accountSecurityRoutes.post("/accounts/password-hint", authMiddleware, updatePasswordHint);

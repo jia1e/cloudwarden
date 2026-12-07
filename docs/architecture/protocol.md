@@ -1,5 +1,14 @@
 # 协议与接口契约
 
+> **P0 更新（2026-12-08）**：本实现的对外 API 已按 Vaultwarden 硬切换：
+> token/profile/sync/cipher/folder/device/config 使用 Vaultwarden 的
+> lowercase/camelCase 字段与 `cipherDetails` 对象；错误使用完整
+> `message/validationErrors/errorModel` 结构；日期为 6 位微秒 RFC3339。
+> 本文下方部分 M1–M4 示例保留为历史记录，**当前契约以
+> [../improvements/api-alignment.md](../improvements/api-alignment.md) 为准**。
+> 旧 PascalCase 字段不再返回。
+
+
 本文件定义 Cloudwarden 对官方 Bitwarden 客户端的兼容契约。**实测基准：Bitwarden CLI 2025.10.0**（`bw --version`），服务端本地运行于 `http://127.0.0.1:8787`。
 
 ## 1. 已实测确认的客户端行为
@@ -320,7 +329,7 @@ Content-Type: application/json
 
 返回毫秒时间戳（number），用于客户端判断是否需要 sync。
 
-### 5.3 `GET /api/devices/knowndevice?email=...&deviceIdentifier=...`
+### 5.3 `GET /api/devices/knowndevice`（请求头 + 裸布尔）
 
 - 支持查询参数，也兼容 `X-Request-Email`（base64）与 `X-Device-Identifier` 头（M4）。
 - 返回 `{"object":"device","known":true|false}`；未知邮箱返回 false。
