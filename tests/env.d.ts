@@ -2,7 +2,9 @@
 
 declare namespace Cloudflare {
   interface Env {
-    /** Injected by vitest.config.ts so every test file starts from the real schema. */
+    /** 由 vitest.config.ts 注入，测试启动时应用 migrations。 */
     TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
+    JWT_SECRET: string;
+    PASSWORD_PEPPER: string;
   }
 }

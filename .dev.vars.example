@@ -1,7 +1,8 @@
-# Copy to `.dev.vars` for local development:
-#   cp .dev.vars.example .dev.vars
+# 复制为 `.dev.vars` 后用于本地开发（已在 .gitignore 中忽略）。
+# 生成方式：openssl rand -hex 32
 #
-# Phase 1 (identity) will require a JWT signing secret. Generate one with:
-#   openssl rand -hex 32
-#
-# JWT_SECRET=replace-with-a-random-32-byte-hex-string
+# 注意：这两个值一旦用于生产，不能随意更换。
+# JWT_SECRET 轮换会使所有 access token 失效；
+# PASSWORD_PEPPER 轮换会使所有用户密码校验失败（需要迁移方案）。
+JWT_SECRET=dev-only-jwt-secret-change-me
+PASSWORD_PEPPER=dev-only-password-pepper-change-me

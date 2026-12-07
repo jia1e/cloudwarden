@@ -1,4 +1,4 @@
-/** Bitwarden KDF identifiers as sent by clients. */
+/** Bitwarden KDF 标识，与客户端一致。 */
 export const KdfType = {
   PBKDF2: 0,
   Argon2id: 1,
@@ -6,11 +6,97 @@ export const KdfType = {
 
 export type KdfType = (typeof KdfType)[keyof typeof KdfType];
 
-/** Response body for `POST /identity/accounts/prelogin`. */
+/** `POST /identity/accounts/prelogin` 的响应。同时输出新旧字段以兼容不同客户端。 */
 export interface PreloginResponse {
   Kdf: KdfType;
   KdfIterations: number;
   KdfMemory: number | null;
   KdfParallelism: number | null;
+  kdf: KdfType;
+  kdfIterations: number;
+  kdfMemory: number | null;
+  kdfParallelism: number | null;
+  kdfSettings: {
+    kdfType: KdfType;
+    iterations: number;
+    memory: number | null;
+    parallelism: number | null;
+  };
+  salt: null;
   Object: "prelogin";
+}
+
+/** `users` 表行（snake_case 与 D1 一致）。 */
+export interface UserRecord {
+  uuid: string;
+  email: string;
+  name: string;
+  password_hash: string;
+  password_hint: string | null;
+  client_kdf_type: number;
+  client_kdf_iter: number;
+  client_kdf_memory: number | null;
+  client_kdf_parallelism: number | null;
+  key: string | null;
+  private_key: string | null;
+  public_key: string | null;
+  security_stamp: string;
+  totp_secret: string | null;
+  totp_recover: string | null;
+  enabled: number;
+  verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `devices` 表行。 */
+export interface DeviceRecord {
+  uuid: string;
+  user_uuid: string;
+  name: string;
+  atype: number;
+  push_token: string | null;
+  twofactor_remember: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `sessions` 表行。 */
+export interface SessionRecord {
+  id: string;
+  user_uuid: string;
+  device_uuid: string | null;
+  refresh_token_hash: string;
+  expires_at: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+/** `twofactor` 表行（M3 使用）。 */
+export interface TwoFactorRecord {
+  uuid: string;
+  user_uuid: string;
+  atype: number;
+  enabled: number;
+  data: string;
+  last_used: number;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 登录 token 端点的规范化请求（camelCase/snake_case 已归一）。 */
+export interface TokenRequest {
+  grantType: string;
+  username?: string;
+  password?: string;
+  scope?: string;
+  clientId?: string;
+  deviceType?: string;
+  deviceIdentifier?: string;
+  deviceName?: string;
+  devicePushToken?: string;
+  twoFactorProvider?: number;
+  twoFactorToken?: string;
+  twoFactorRemember?: number;
+  refreshToken?: string;
 }
