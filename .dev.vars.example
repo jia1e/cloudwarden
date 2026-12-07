@@ -25,3 +25,8 @@ PASSWORD_PEPPER=dev-only-password-pepper-change-me
 # SEND_MAX_BYTES=26214400
 # SEND_USER_QUOTA_BYTES=1073741824
 # RATE_LIMIT_SEND_ACCESS_IP=30
+
+# P3 邮件网关（可选；默认关闭，邀请/验证端点会返回明确错误）
+# MAIL_ENABLED=false
+# MAIL_WEBHOOK_URL=
+# MAIL_FROM=
