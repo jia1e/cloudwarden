@@ -32,13 +32,13 @@ export async function hardeningMiddleware(
     const limit = bodyLimitFor(path);
     const contentLength = Number.parseInt(c.req.header("Content-Length") ?? "", 10);
     if (Number.isFinite(contentLength) && contentLength > limit) {
-      throw new ApiError(413, { error: "Payload too large" });
+      throw new ApiError(413, "Payload too large");
     }
 
     if (!Number.isFinite(contentLength)) {
       const bytes = await c.req.raw.clone().arrayBuffer();
       if (bytes.byteLength > limit) {
-        throw new ApiError(413, { error: "Payload too large" });
+        throw new ApiError(413, "Payload too large");
       }
     }
   }

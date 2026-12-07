@@ -48,7 +48,7 @@ describe("登录限流", () => {
     expect(retryAfter).toMatch(/^\d+$/u);
     expect(Number(retryAfter)).toBeGreaterThan(0);
     expect(Number(retryAfter)).toBeLessThanOrEqual(300);
-    await expect(blocked.json()).resolves.toEqual({ error: "Too many requests" });
+    await expect(blocked.json()).resolves.toMatchObject({ message: "Too many requests" });
     expect(last?.status).toBe(400);
   });
 
@@ -125,12 +125,12 @@ describe("注册限流", () => {
 
     for (let i = 0; i < 5; i += 1) {
       const email = uniqueEmail(`rate-register-${i}`);
-      const res = await postJson("/accounts/register", await registerBody(email), headers);
+      const res = await postJson("/api/accounts/register", await registerBody(email), headers);
       expect(res.status).toBe(200);
     }
 
     const blocked = await postJson(
-      "/accounts/register",
+      "/api/accounts/register",
       await registerBody(uniqueEmail("rate-register-blocked")),
       headers
     );
@@ -139,10 +139,10 @@ describe("注册限流", () => {
     expect(retryAfter).toMatch(/^\d+$/u);
     expect(Number(retryAfter)).toBeGreaterThan(0);
     expect(Number(retryAfter)).toBeLessThanOrEqual(3600);
-    await expect(blocked.json()).resolves.toEqual({ error: "Too many requests" });
+    await expect(blocked.json()).resolves.toMatchObject({ message: "Too many requests" });
 
     const otherIp = await postJson(
-      "/accounts/register",
+      "/api/accounts/register",
       await registerBody(uniqueEmail("rate-register-other")),
       ipHeaders("198.51.100.31")
     );

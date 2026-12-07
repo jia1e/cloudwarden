@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
+import { ApiError } from "../lib/errors";
 import { getDb } from "../services/db";
 import { consumeRateLimitBucket, type RateLimitBucket } from "../services/rate-limit";
 
@@ -26,7 +27,7 @@ export async function enforceRateLimit(
   if (decision.allowed) {
     return null;
   }
-  return c.json({ error: "Too many requests" }, 429, {
+  return c.json(new ApiError(429, "Too many requests").body, 429, {
     "Retry-After": String(decision.retryAfterSeconds),
   });
 }

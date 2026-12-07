@@ -37,7 +37,7 @@ if (!Number.isInteger(options.iterations) || options.iterations < 100_000) {
 }
 
 const account = await createAccount(email, password, options.iterations);
-const response = await fetch(`${options.url.replace(/\/$/u, "")}/accounts/register`, {
+const response = await fetch(`${options.url.replace(/\/$/u, "")}/api/accounts/register`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(account),

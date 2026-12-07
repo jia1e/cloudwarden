@@ -1,10 +1,11 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
+import { buildSyncUserDecryption } from "../lib/account-keys";
 import { getDb } from "../services/db";
 import { listCipherRows, toCipherJson } from "../services/ciphers";
 import { listFoldersForUser, toFolderJson } from "../services/folders";
 import { isTwoFactorEnabled } from "../services/twofactor";
-import { toProfileJson } from "../services/users";
+import { findSignatureKeyPair, toProfileJson } from "../services/users";
 
 /**
  * `GET /api/sync`（protocol.md 6.1）
@@ -17,30 +18,33 @@ export async function getSync(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("userRecord");
 
   const twoFactorEnabled = await isTwoFactorEnabled(db, user.uuid);
+  const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
   const ciphers = await listCipherRows(db, user.uuid);
   const folders = await listFoldersForUser(db, user.uuid);
 
   const excludeDomains = (c.req.query("excludeDomains") ?? "").toLowerCase() === "true";
 
   return c.json({
-    Profile: toProfileJson(user, twoFactorEnabled),
-    Folders: folders.map(toFolderJson),
-    Ciphers: ciphers.map(toCipherJson),
-    Collections: [],
-    Policies: [],
-    Sends: [],
-    Domains: excludeDomains
+    profile: toProfileJson(user, twoFactorEnabled, signatureKeyPair),
+    folders: folders.map(toFolderJson),
+    collections: [],
+    policies: [],
+    policiesNew: [],
+    ciphers: ciphers.map(toCipherJson),
+    domains: excludeDomains
       ? null
-      : { EquivalentDomains: [], GlobalEquivalentDomains: [] },
-    Object: "sync",
+      : { equivalentDomains: [], globalEquivalentDomains: [], object: "domains" },
+    sends: [],
+    userDecryption: buildSyncUserDecryption(user),
+    object: "sync",
   });
 }
 
 /** `GET /api/settings/domains`：MVP 空实现。 */
 export async function getDomains(c: Context<AppEnv>): Promise<Response> {
   return c.json({
-    EquivalentDomains: [],
-    GlobalEquivalentDomains: [],
-    Object: "domains",
+    equivalentDomains: [],
+    globalEquivalentDomains: [],
+    object: "domains",
   });
 }

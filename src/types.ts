@@ -6,12 +6,8 @@ export const KdfType = {
 
 export type KdfType = (typeof KdfType)[keyof typeof KdfType];
 
-/** `POST /identity/accounts/prelogin` 的响应。同时输出新旧字段以兼容不同客户端。 */
+/** `POST /identity/accounts/prelogin` 的响应；与 Vaultwarden 一致仅 lowercase。 */
 export interface PreloginResponse {
-  Kdf: KdfType;
-  KdfIterations: number;
-  KdfMemory: number | null;
-  KdfParallelism: number | null;
   kdf: KdfType;
   kdfIterations: number;
   kdfMemory: number | null;
@@ -23,7 +19,6 @@ export interface PreloginResponse {
     parallelism: number | null;
   };
   salt: null;
-  Object: "prelogin";
 }
 
 /** `users` 表行（snake_case 与 D1 一致）。 */
@@ -41,10 +36,27 @@ export interface UserRecord {
   private_key: string | null;
   public_key: string | null;
   security_stamp: string;
+  signed_public_key: string | null;
+  security_state: string | null;
+  security_version: number | null;
+  key_id: string | null;
+  v2_upgrade_token: string | null;
+  avatar_color?: string | null;
   totp_secret: string | null;
   totp_recover: string | null;
   enabled: number;
   verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** v2 签名密钥对；仅 v2 账户存在。 */
+export interface UserSignatureKeyPairRecord {
+  uuid: string;
+  user_uuid: string;
+  signature_algorithm: number;
+  signing_key: string;
+  verifying_key: string;
   created_at: string;
   updated_at: string;
 }

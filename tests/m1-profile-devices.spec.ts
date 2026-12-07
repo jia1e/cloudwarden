@@ -33,17 +33,17 @@ describe("GET/PUT /api/accounts/profile", () => {
     expect(res.status).toBe(200);
 
     await expect(res.json()).resolves.toMatchObject({
-      Id: user.uuid,
-      Name: "Test User",
-      Email: user.email,
-      EmailVerified: false,
-      Premium: true,
-      TwoFactorEnabled: false,
-      Key: "encrypted-user-key",
-      PrivateKey: "encrypted-private-key",
-      SecurityStamp: user.security_stamp,
-      Organizations: [],
-      Object: "profile",
+      id: user.uuid,
+      name: "Test User",
+      email: user.email,
+      emailVerified: false,
+      premium: true,
+      twoFactorEnabled: false,
+      key: "encrypted-user-key",
+      privateKey: "encrypted-private-key",
+      securityStamp: user.security_stamp,
+      organizations: [],
+      object: "profile",
     });
   });
 
@@ -57,14 +57,14 @@ describe("GET/PUT /api/accounts/profile", () => {
 
     const update = await putJson("/api/accounts/profile", { name: "Renamed" }, token);
     expect(update.status).toBe(200);
-    await expect(update.json()).resolves.toMatchObject({ Name: "Renamed" });
+    await expect(update.json()).resolves.toMatchObject({ name: "Renamed" });
 
     const after = await get("/api/accounts/revision-date", token);
     const afterValue = (await after.json()) as number;
     expect(afterValue).toBeGreaterThanOrEqual(beforeValue);
 
     const fetched = await get("/api/accounts/profile", token);
-    await expect(fetched.json()).resolves.toMatchObject({ Name: "Renamed" });
+    await expect(fetched.json()).resolves.toMatchObject({ name: "Renamed" });
   });
 
   it("rejects names longer than 50 characters", async () => {
@@ -130,7 +130,7 @@ describe("devices", () => {
       },
     });
     expect(known.status).toBe(200);
-    await expect(known.json()).resolves.toEqual({ object: "device", known: true });
+    await expect(known.json()).resolves.toBe(true);
 
     const unknown = await request("/api/devices/knowndevice", {
       headers: {
@@ -138,7 +138,7 @@ describe("devices", () => {
         "X-Device-Identifier": "never-seen",
       },
     });
-    await expect(unknown.json()).resolves.toEqual({ object: "device", known: false });
+    await expect(unknown.json()).resolves.toBe(false);
   });
 
   it("lists devices and returns device details", async () => {
@@ -151,15 +151,15 @@ describe("devices", () => {
     const listBody = (await list.json()) as { data: Array<Record<string, unknown>> };
     expect(listBody.data).toHaveLength(1);
     expect(listBody.data[0]).toMatchObject({
-      Id: deviceId,
-      Name: "macos",
-      Type: 24,
-      Object: "device",
+      id: deviceId,
+      name: "macos",
+      type: 24,
+      object: "device",
     });
 
     const detail = await get(`/api/devices/identifier/${deviceId}`, token);
     expect(detail.status).toBe(200);
-    await expect(detail.json()).resolves.toMatchObject({ Id: deviceId });
+    await expect(detail.json()).resolves.toMatchObject({ id: deviceId });
   });
 
   it("updates and clears push tokens, and enforces ownership", async () => {

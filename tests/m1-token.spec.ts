@@ -71,10 +71,10 @@ describe("POST /identity/connect/token (password)", () => {
 
     expect(wrong.status).toBe(400);
     expect(unknown.status).toBe(400);
-    const wrongBody = (await wrong.json()) as { error: string };
-    const unknownBody = (await unknown.json()) as { error: string };
-    expect(wrongBody.error).toBe("Username or password is incorrect. Try again");
-    expect(unknownBody.error).toBe(wrongBody.error);
+    const wrongBody = (await wrong.json()) as { message: string };
+    const unknownBody = (await unknown.json()) as { message: string };
+    expect(wrongBody.message).toBe("Username or password is incorrect. Try again");
+    expect(unknownBody.message).toBe(wrongBody.message);
   });
 
   it("rejects disabled users", async () => {
@@ -87,7 +87,7 @@ describe("POST /identity/connect/token (password)", () => {
     });
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toMatchObject({
-      error: "This user has been disabled",
+      message: "This user has been disabled",
     });
   });
 
@@ -103,7 +103,7 @@ describe("POST /identity/connect/token (password)", () => {
 
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toMatchObject({
-      error: "device_identifier cannot be blank",
+      message: "device_identifier cannot be blank",
     });
   });
 

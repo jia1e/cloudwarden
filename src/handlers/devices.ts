@@ -43,14 +43,11 @@ function decodeHeaderEmail(c: Context<AppEnv>): string | undefined {
  * `GET /api/devices/knowndevice`
  *
  * 官方客户端通过 `X-Request-Email`（base64url）与 `X-Device-Identifier` 传递；
- * 同时兼容查询参数，便于调试与测试。
+ * 与 Vaultwarden 一致只接受请求头，且返回裸布尔的 known 值。
  */
 export async function getKnownDevice(c: Context<AppEnv>): Promise<Response> {
-  const email = decodeHeaderEmail(c) ?? c.req.query("email");
-  const deviceId =
-    c.req.header("X-Device-Identifier") ??
-    c.req.query("deviceIdentifier") ??
-    c.req.query("device_identifier");
+  const email = decodeHeaderEmail(c);
+  const deviceId = c.req.header("X-Device-Identifier");
 
   if (!email || !deviceId) {
     throw ApiError.badRequest("X-Request-Email and X-Device-Identifier are required");
@@ -62,11 +59,11 @@ export async function getKnownDevice(c: Context<AppEnv>): Promise<Response> {
     .bind(normalizeEmail(email))
     .first<{ uuid: string }>();
   if (!user) {
-    return c.json({ object: "device", known: false });
+    return c.json(false);
   }
 
   const device = await findDeviceByUuidAndUser(db, deviceId, user.uuid);
-  return c.json({ object: "device", known: device !== null });
+  return c.json(device !== null);
 }
 
 export async function getDevices(c: Context<AppEnv>): Promise<Response> {

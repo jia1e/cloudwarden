@@ -25,7 +25,7 @@ const ITERATIONS_KDF = 600_000;
 
 async function register() {
   const account = await createAccount(EMAIL, PASSWORD, ITERATIONS_KDF);
-  const res = await fetch(`${BASE_URL}/accounts/register`, {
+  const res = await fetch(`${BASE_URL}/api/accounts/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(account),

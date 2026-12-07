@@ -2,8 +2,9 @@ import type { Context } from "hono";
 import { z } from "zod";
 import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
-import { hashPasswordForStorage, verifyPasswordHash } from "../lib/crypto";
+import { hashPasswordForStorage, hmacSha256, verifyPasswordHash } from "../lib/crypto";
 import { signAccessToken } from "../lib/jwt";
+import { buildTokenResponse } from "../lib/token-response";
 import { parseJson } from "../lib/validation";
 import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
 import { getDb } from "../services/db";
@@ -17,6 +18,7 @@ import {
 } from "../services/sessions";
 import { checkTwoFactorForLogin } from "../services/twofactor";
 import {
+  findSignatureKeyPair,
   findUserByEmail,
   findUserById,
   insertUser,
@@ -143,25 +145,50 @@ function validateKdf(
   throw ApiError.badRequest("Unsupported KDF type");
 }
 
-function defaultKdf(): PreloginResponse {
+/** Vaultwarden 的未知邮箱 KDF 选择表；默认 PBKDF2 600k 出现两次以加权。 */
+const UNKNOWN_KDF_SETTINGS: ReadonlyArray<{
+  kdfType: KdfType;
+  iterations: number;
+  memory: number | null;
+  parallelism: number | null;
+}> = [
+  { kdfType: KdfType.PBKDF2, iterations: DEFAULT_PBKDF2_ITERATIONS, memory: null, parallelism: null },
+  { kdfType: KdfType.PBKDF2, iterations: DEFAULT_PBKDF2_ITERATIONS, memory: null, parallelism: null },
+  { kdfType: KdfType.PBKDF2, iterations: 100_000, memory: null, parallelism: null },
+  { kdfType: KdfType.PBKDF2, iterations: 5_000, memory: null, parallelism: null },
+  { kdfType: KdfType.Argon2id, iterations: 3, memory: 64, parallelism: 4 },
+  { kdfType: KdfType.Argon2id, iterations: 6, memory: 32, parallelism: 4 },
+];
+
+function buildPrelogin(
+  kdfType: KdfType,
+  iterations: number,
+  memory: number | null,
+  parallelism: number | null
+): PreloginResponse {
   return {
-    Kdf: KdfType.PBKDF2,
-    KdfIterations: DEFAULT_PBKDF2_ITERATIONS,
-    KdfMemory: null,
-    KdfParallelism: null,
-    kdf: KdfType.PBKDF2,
-    kdfIterations: DEFAULT_PBKDF2_ITERATIONS,
-    kdfMemory: null,
-    kdfParallelism: null,
+    kdf: kdfType,
+    kdfIterations: iterations,
+    kdfMemory: memory,
+    kdfParallelism: parallelism,
     kdfSettings: {
-      kdfType: KdfType.PBKDF2,
-      iterations: DEFAULT_PBKDF2_ITERATIONS,
-      memory: null,
-      parallelism: null,
+      kdfType,
+      iterations,
+      memory,
+      parallelism,
     },
     salt: null,
-    Object: "prelogin",
   };
+}
+
+async function unknownEmailKdf(
+  email: string,
+  secret: string
+): Promise<PreloginResponse> {
+  const digest = await hmacSha256(secret, email);
+  const index = ((digest[0]! << 8) | digest[1]!) % UNKNOWN_KDF_SETTINGS.length;
+  const setting = UNKNOWN_KDF_SETTINGS[index]!;
+  return buildPrelogin(setting.kdfType, setting.iterations, setting.memory, setting.parallelism);
 }
 
 // ---------------------------------------------------------------------------
@@ -195,82 +222,28 @@ export async function prelogin(c: Context<AppEnv>): Promise<Response> {
     }>();
 
   if (!user) {
-    return c.json(defaultKdf());
+    return c.json(await unknownEmailKdf(email, c.env.PASSWORD_PEPPER));
   }
 
-  const kdfType = user.client_kdf_type as KdfType;
-  const response: PreloginResponse = {
-    Kdf: kdfType,
-    KdfIterations: user.client_kdf_iter,
-    KdfMemory: user.client_kdf_memory,
-    KdfParallelism: user.client_kdf_parallelism,
-    kdf: kdfType,
-    kdfIterations: user.client_kdf_iter,
-    kdfMemory: user.client_kdf_memory,
-    kdfParallelism: user.client_kdf_parallelism,
-    kdfSettings: {
-      kdfType,
-      iterations: user.client_kdf_iter,
-      memory: user.client_kdf_memory,
-      parallelism: user.client_kdf_parallelism,
-    },
-    salt: null,
-    Object: "prelogin",
-  };
-  return c.json(response);
+  return c.json(
+    buildPrelogin(
+      user.client_kdf_type as KdfType,
+      user.client_kdf_iter,
+      user.client_kdf_memory,
+      user.client_kdf_parallelism
+    )
+  );
 }
 
 // ---------------------------------------------------------------------------
 // Token 响应
 // ---------------------------------------------------------------------------
 
-function buildUserDecryptionOptions(user: UserRecord): Record<string, unknown> {
-  return {
-    HasMasterPassword: true,
-    MasterPasswordUnlock: {
-      Kdf: {
-        KdfType: user.client_kdf_type,
-        Iterations: user.client_kdf_iter,
-        Memory: user.client_kdf_memory,
-        Parallelism: user.client_kdf_parallelism,
-      },
-      MasterKeyEncryptedUserKey: user.key,
-      MasterKeyWrappedUserKey: user.key,
-      Salt: user.email,
-    },
-    Object: "userDecryptionOptions",
-  };
-}
-
-function buildTokenResponse(
-  user: UserRecord,
-  accessToken: string,
-  refreshToken: string,
-  scope: string
-): Record<string, unknown> {
-  return {
-    access_token: accessToken,
-    expires_in: ACCESS_TOKEN_TTL_SECONDS,
-    token_type: "Bearer",
-    refresh_token: refreshToken,
-    PrivateKey: user.private_key,
-    Key: user.key,
-    Kdf: user.client_kdf_type,
-    KdfIterations: user.client_kdf_iter,
-    KdfMemory: user.client_kdf_memory,
-    KdfParallelism: user.client_kdf_parallelism,
-    ForcePasswordReset: false,
-    MasterPasswordPolicy: null,
-    ResetMasterPassword: false,
-    scope,
-    UserDecryptionOptions: buildUserDecryptionOptions(user),
-  };
-}
-
 async function issueTokens(
   c: Context<AppEnv>,
   user: UserRecord,
   deviceId: string,
+  deviceType: string,
   clientId: string,
   scope: string
 ): Promise<{ accessToken: string; refreshToken: string }> {
@@ -283,6 +256,7 @@ async function issueTokens(
       exp: now + ACCESS_TOKEN_TTL_SECONDS,
       client_id: clientId,
       device: deviceId,
+      devicetype: deviceType,
       sstamp: user.security_stamp,
       name: user.name,
       email: user.email,
@@ -291,7 +265,8 @@ async function issueTokens(
       scope,
       amr: ["Application"],
     },
-    c.env.JWT_SECRET
+    c.env.JWT_SECRET,
+    `${new URL(c.req.url).origin}|login`
   );
   const refreshToken = randomToken(32);
   await createSession(getDb(c), { userId: user.uuid, deviceId, refreshToken });
@@ -368,7 +343,7 @@ async function passwordLogin(
   }
   if (twoFactor.status === "invalid") {
     if (twoFactor.retryAfterSeconds !== undefined) {
-      return c.json({ error: "Too many requests" }, 429, {
+      return c.json(new ApiError(429, "Too many requests").body, 429, {
         "Retry-After": String(twoFactor.retryAfterSeconds),
       });
     }
@@ -389,10 +364,14 @@ async function passwordLogin(
     c,
     user,
     device.uuid,
+    request.deviceType ?? "14",
     clientId,
     scope
   );
-  return c.json(buildTokenResponse(user, accessToken, refreshToken, scope));
+  const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
+  return c.json(
+    buildTokenResponse(user, accessToken, refreshToken, scope, signatureKeyPair)
+  );
 }
 
 async function refreshLogin(
@@ -435,6 +414,7 @@ async function refreshLogin(
       exp: now + ACCESS_TOKEN_TTL_SECONDS,
       client_id: clientId,
       device: session.device_uuid,
+      devicetype: request.deviceType ?? "14",
       sstamp: user.security_stamp,
       name: user.name,
       email: user.email,
@@ -443,7 +423,8 @@ async function refreshLogin(
       scope,
       amr: ["Application"],
     },
-    c.env.JWT_SECRET
+    c.env.JWT_SECRET,
+    `${new URL(c.req.url).origin}|login`
   );
   const newRefreshToken = randomToken(32);
   await rotateSession(db, session.id, {
@@ -488,6 +469,25 @@ interface RegisterFields {
   kdfIterations: number;
   kdfMemory: number | null;
   kdfParallelism: number | null;
+  signedPublicKey: string | null;
+  securityState: string | null;
+  securityVersion: number | null;
+  keyId: string | null;
+  signatureKeyPair: {
+    signatureAlgorithm: number;
+    signingKey: string;
+    verifyingKey: string;
+  } | null;
+}
+
+function parseSignatureAlgorithm(value: string): number {
+  if (value === "ed25519") {
+    return 0;
+  }
+  if (value === "mldsa44") {
+    return 1;
+  }
+  throw ApiError.badRequest("Invalid signature algorithm");
 }
 
 function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
@@ -499,23 +499,54 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
     (authentication ? asObject(authentication.kdf) : null) ??
     (unlock ? asObject(unlock.kdf) : null);
 
+  const keyPair = accountKeys ? asObject(accountKeys.publicKeyEncryptionKeyPair) : null;
+  const signature = accountKeys ? asObject(accountKeys.signatureKeyPair) : null;
+  const securityState = accountKeys ? asObject(accountKeys.securityState) : null;
+
   const clientHash =
     pickString(body, "masterPasswordHash", "master_password_hash") ??
     (authentication ? pickString(authentication, "hash") : undefined);
   const key =
-    pickString(body, "key") ?? (unlock ? pickString(unlock, "key") : undefined);
+    pickString(body, "key") ??
+    (unlock ? pickString(unlock, "key", "masterKeyWrappedUserKey") : undefined);
   const privateKey =
+    (keyPair ? pickString(keyPair, "wrappedPrivateKey") : undefined) ??
     pickString(body, "privateKey", "private_key") ??
     (accountKeys
       ? pickString(accountKeys, "userKeyEncryptedAccountPrivateKey", "encryptedPrivateKey")
       : undefined) ??
     null;
   const publicKey =
+    (keyPair ? pickString(keyPair, "publicKey") : undefined) ??
     pickString(body, "publicKey", "public_key") ??
     (accountKeys ? pickString(accountKeys, "accountPublicKey", "publicKey") : undefined) ??
     null;
+  const signedPublicKey = keyPair ? (pickString(keyPair, "signedPublicKey") ?? null) : null;
 
-  const kdfType = pickNumber(body, "kdfType", "kdf_type") ?? (nestedKdf ? pickNumber(nestedKdf, "kdfType") : undefined) ?? KdfType.PBKDF2;
+  const signatureKeyPair = signature
+    ? {
+        signatureAlgorithm: parseSignatureAlgorithm(
+          pickString(signature, "signatureAlgorithm") ?? ""
+        ),
+        signingKey: pickString(signature, "wrappedSigningKey") ?? "",
+        verifyingKey: pickString(signature, "verifyingKey") ?? "",
+      }
+    : null;
+
+  const hasV2 = signedPublicKey !== null || signatureKeyPair !== null || securityState !== null;
+  if (hasV2 && (signedPublicKey === null || signatureKeyPair === null || securityState === null)) {
+    throw ApiError.badRequest(
+      "Invalid account keys: the signed public key, signature key pair and security state must either all be present or all be absent"
+    );
+  }
+  if (signatureKeyPair && (!signatureKeyPair.signingKey || !signatureKeyPair.verifyingKey)) {
+    throw ApiError.badRequest("Invalid signature key pair");
+  }
+
+  const kdfType =
+    pickNumber(body, "kdfType", "kdf_type") ??
+    (nestedKdf ? pickNumber(nestedKdf, "kdfType") : undefined) ??
+    KdfType.PBKDF2;
   const kdfIterations =
     pickNumber(body, "kdfIterations", "kdf_iterations") ??
     (nestedKdf ? pickNumber(nestedKdf, "iterations") : undefined) ??
@@ -543,6 +574,11 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
     kdfIterations,
     kdfMemory: memoryValue ?? null,
     kdfParallelism: parallelismValue ?? null,
+    signedPublicKey,
+    securityState: securityState ? (pickString(securityState, "securityState") ?? null) : null,
+    securityVersion: securityState ? (pickNumber(securityState, "securityVersion") ?? 2) : null,
+    keyId: pickString(body, "keyId", "key_id") ?? null,
+    signatureKeyPair,
   };
 }
 
@@ -586,7 +622,7 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
   const db = getDb(c);
   const existing = await findUserByEmail(db, email);
   if (existing) {
-    throw new ApiError(409, { error: "User already exists" });
+    throw ApiError.badRequest("Registration not allowed or user already exists");
   }
 
   // 仅对“格式有效且将真正创建账号”的请求计数：避免既有测试文件中的
@@ -610,10 +646,15 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
       kdfIterations: fields.kdfIterations,
       kdfMemory: fields.kdfMemory,
       kdfParallelism: fields.kdfParallelism,
+      signedPublicKey: fields.signedPublicKey,
+      securityState: fields.securityState,
+      securityVersion: fields.securityVersion,
+      keyId: fields.keyId,
+      signatureKeyPair: fields.signatureKeyPair,
     });
   } catch (error) {
     if (error instanceof Error && /UNIQUE constraint failed/iu.test(error.message)) {
-      throw new ApiError(409, { error: "User already exists" });
+      throw ApiError.badRequest("Registration not allowed or user already exists");
     }
     throw error;
   }

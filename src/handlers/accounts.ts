@@ -4,7 +4,7 @@ import type { AppEnv } from "../env";
 import { parseJson } from "../lib/validation";
 import { getDb } from "../services/db";
 import { isTwoFactorEnabled } from "../services/twofactor";
-import { toProfileJson, updateUserName } from "../services/users";
+import { findSignatureKeyPair, toProfileJson, updateUserName } from "../services/users";
 
 const profileSchema = z.object({
   name: z.string().max(50),
@@ -12,8 +12,10 @@ const profileSchema = z.object({
 
 export async function getProfile(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("userRecord");
-  const twoFactorEnabled = await isTwoFactorEnabled(getDb(c), user.uuid);
-  return c.json(toProfileJson(user, twoFactorEnabled));
+  const db = getDb(c);
+  const twoFactorEnabled = await isTwoFactorEnabled(db, user.uuid);
+  const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
+  return c.json(toProfileJson(user, twoFactorEnabled, signatureKeyPair));
 }
 
 export async function updateProfile(c: Context<AppEnv>): Promise<Response> {
@@ -22,7 +24,8 @@ export async function updateProfile(c: Context<AppEnv>): Promise<Response> {
   const db = getDb(c);
   const updated = await updateUserName(db, user.uuid, body.name);
   const twoFactorEnabled = await isTwoFactorEnabled(db, user.uuid);
-  return c.json(toProfileJson(updated, twoFactorEnabled));
+  const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
+  return c.json(toProfileJson(updated, twoFactorEnabled, signatureKeyPair));
 }
 
 export async function getRevisionDate(c: Context<AppEnv>): Promise<Response> {

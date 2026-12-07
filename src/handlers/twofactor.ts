@@ -3,6 +3,7 @@ import type { AppEnv } from "../env";
 import { randomBytes, verifyPasswordHash } from "../lib/crypto";
 import { ApiError } from "../lib/errors";
 import { signAccessToken } from "../lib/jwt";
+import { buildTokenResponse } from "../lib/token-response";
 import { base32Decode, base32Encode, verifyTotp } from "../lib/totp";
 import { enforceRateLimit } from "../middleware/rate-limit";
 import { getDb } from "../services/db";
@@ -14,7 +15,7 @@ import {
   signUserVerificationToken,
   verifyUserVerificationToken,
 } from "../services/twofactor";
-import { findUserByEmail, upsertDevice } from "../services/users";
+import { findSignatureKeyPair, findUserByEmail, upsertDevice } from "../services/users";
 import type { UserRecord } from "../types";
 
 /**
@@ -105,54 +106,12 @@ function normalizeSecret(secret: string): string {
   return secret.replace(/[\s=]/gu, "").toUpperCase();
 }
 
-function buildUserDecryptionOptions(user: UserRecord): Record<string, unknown> {
-  return {
-    HasMasterPassword: true,
-    MasterPasswordUnlock: {
-      Kdf: {
-        KdfType: user.client_kdf_type,
-        Iterations: user.client_kdf_iter,
-        Memory: user.client_kdf_memory,
-        Parallelism: user.client_kdf_parallelism,
-      },
-      MasterKeyEncryptedUserKey: user.key,
-      MasterKeyWrappedUserKey: user.key,
-      Salt: user.email,
-    },
-    Object: "userDecryptionOptions",
-  };
-}
-
-function buildTokenResponse(
-  user: UserRecord,
-  accessToken: string,
-  refreshToken: string,
-  scope: string
-): Record<string, unknown> {
-  return {
-    access_token: accessToken,
-    expires_in: ACCESS_TOKEN_TTL_SECONDS,
-    token_type: "Bearer",
-    refresh_token: refreshToken,
-    PrivateKey: user.private_key,
-    Key: user.key,
-    Kdf: user.client_kdf_type,
-    KdfIterations: user.client_kdf_iter,
-    KdfMemory: user.client_kdf_memory,
-    KdfParallelism: user.client_kdf_parallelism,
-    ForcePasswordReset: false,
-    MasterPasswordPolicy: null,
-    ResetMasterPassword: false,
-    scope,
-    UserDecryptionOptions: buildUserDecryptionOptions(user),
-  };
-}
-
 /** 恢复码登录：与密码登录相同的 token 结构。 */
 async function issueRecoveryTokens(
   c: Context<AppEnv>,
   user: UserRecord,
   deviceId: string,
+  deviceType: string,
   clientId: string,
   scope: string
 ): Promise<{ accessToken: string; refreshToken: string }> {
@@ -165,6 +124,7 @@ async function issueRecoveryTokens(
       exp: now + ACCESS_TOKEN_TTL_SECONDS,
       client_id: clientId,
       device: deviceId,
+      devicetype: deviceType,
       sstamp: user.security_stamp,
       name: user.name,
       email: user.email,
@@ -173,7 +133,8 @@ async function issueRecoveryTokens(
       scope,
       amr: ["Application"],
     },
-    c.env.JWT_SECRET
+    c.env.JWT_SECRET,
+    `${new URL(c.req.url).origin}|login`
   );
   const refreshToken = randomToken(32);
   await createSession(getDb(c), { userId: user.uuid, deviceId, refreshToken });
@@ -194,9 +155,9 @@ export async function listTwoFactor(c: Context<AppEnv>): Promise<Response> {
 
   return c.json({
     data: results.map((row) => ({
-      Type: row.atype,
-      Enabled: row.enabled === 1,
-      Object: "twoFactor",
+      enabled: row.enabled === 1,
+      type: row.atype,
+      object: "twoFactorProvider",
     })),
     object: "list",
     continuationToken: null,
@@ -421,9 +382,13 @@ export async function recoverAccount(c: Context<AppEnv>): Promise<Response> {
     c,
     user,
     device.uuid,
+    String(deviceType),
     clientId,
     scope
   );
+  const signatureKeyPair = await findSignatureKeyPair(db, user.uuid);
 
-  return c.json(buildTokenResponse(user, accessToken, refreshToken, scope));
+  return c.json(
+    buildTokenResponse(user, accessToken, refreshToken, scope, signatureKeyPair)
+  );
 }

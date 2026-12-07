@@ -1,4 +1,5 @@
 import { ApiError } from "../lib/errors";
+import { formatDate, formatDateRequired } from "../lib/dates";
 
 /** `ciphers` 表行；folder 通过 `folders_ciphers` 关联。 */
 export interface CipherRow {
@@ -19,7 +20,15 @@ export interface CipherRow {
   folder_uuid: string | null;
 }
 
-export type CipherTypeKey = "login" | "secureNote" | "card" | "identity" | "sshKey";
+export type CipherTypeKey =
+  | "login"
+  | "secureNote"
+  | "card"
+  | "identity"
+  | "sshKey"
+  | "bankAccount"
+  | "driversLicense"
+  | "passport";
 
 /** 请求中的类型对象；原样存储，不做加密内容解析。 */
 export interface CipherDataInput {
@@ -28,6 +37,9 @@ export interface CipherDataInput {
   identity?: Record<string, unknown> | null;
   secureNote?: Record<string, unknown> | null;
   sshKey?: Record<string, unknown> | null;
+  bankAccount?: Record<string, unknown> | null;
+  driversLicense?: Record<string, unknown> | null;
+  passport?: Record<string, unknown> | null;
 }
 
 /** 创建 cipher 时写入的完整字段。 */
@@ -39,8 +51,8 @@ export interface CipherCreateValues {
   reprompt: number;
   key: string | null;
   data: string;
-  fields: string;
-  passwordHistory: string;
+  fields: string | null;
+  passwordHistory: string | null;
   folderId: string | null;
 }
 
@@ -139,6 +151,12 @@ export function cipherTypeKey(type: number): CipherTypeKey | null {
       return "identity";
     case 5:
       return "sshKey";
+    case 6:
+      return "bankAccount";
+    case 7:
+      return "driversLicense";
+    case 8:
+      return "passport";
     default:
       return null;
   }
@@ -168,43 +186,129 @@ export function hasCipherTypeObject(input: CipherDataInput): boolean {
     input.card !== undefined ||
     input.identity !== undefined ||
     input.secureNote !== undefined ||
-    input.sshKey !== undefined
+    input.sshKey !== undefined ||
+    input.bankAccount !== undefined ||
+    input.driversLicense !== undefined ||
+    input.passport !== undefined
   );
 }
 
-/** cipher 响应（protocol.md 6.2）。 */
+function parseNullableArray(text: string | null): unknown[] | null {
+  if (text === null) {
+    return null;
+  }
+  return parseJsonArray(text);
+}
+
+function isBlobData(text: string): boolean {
+  if (!text) {
+    return false;
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === "string";
+  } catch {
+    return true;
+  }
+}
+
+function normalizeLogin(data: Record<string, unknown>): Record<string, unknown> | null {
+  const login = data.login;
+  if (login === null || typeof login !== "object" || Array.isArray(login)) {
+    return login === null ? null : {};
+  }
+  const value = { ...(login as Record<string, unknown>) };
+  const uris = Array.isArray(value.uris) ? (value.uris as unknown[]) : [];
+  value.uri = null;
+  if (uris.length > 0 && uris[0] !== null && typeof uris[0] === "object") {
+    const first = uris[0] as Record<string, unknown>;
+    for (const item of uris) {
+      if (item !== null && typeof item === "object") {
+        const entry = item as Record<string, unknown>;
+        if (typeof entry.match === "string") {
+          const parsed = Number.parseInt(entry.match, 10);
+          entry.match = Number.isNaN(parsed) ? null : parsed;
+        }
+      }
+    }
+    value.uri = first.uri ?? null;
+  }
+  if (typeof value.passwordRevisionDate === "string") {
+    value.passwordRevisionDate = formatDate(value.passwordRevisionDate);
+  }
+  return value;
+}
+
+/** cipher 响应（Vaultwarden cipherDetails，lowercase）。 */
 export function toCipherJson(row: CipherRow): Record<string, unknown> {
   const data = parseJsonObject(row.data);
   const field = cipherTypeKey(row.type);
+  const blob = isBlobData(row.data);
+  const typeData = blob
+    ? null
+    : field === "login"
+      ? normalizeLogin(data)
+      : field === "secureNote"
+        ? data.secureNote && typeof data.secureNote === "object"
+          ? data.secureNote
+          : { type: 0 }
+        : field === "card"
+          ? (data.card ?? null)
+          : field === "identity"
+            ? (data.identity ?? null)
+            : field === "sshKey"
+              ? (data.sshKey ?? null)
+              : field === "bankAccount"
+                ? (data.bankAccount ?? null)
+                : field === "driversLicense"
+                  ? (data.driversLicense ?? null)
+                  : field === "passport"
+                    ? (data.passport ?? null)
+                    : null;
 
-  return {
-    Id: row.uuid,
-    OrganizationId: null,
-    FolderId: row.folder_uuid,
-    Type: row.type,
-    Name: row.name,
-    Notes: row.notes,
-    Favorite: row.favorite === 1,
-    Reprompt: row.reprompt,
-    Login: field === "login" ? (data.login ?? null) : null,
-    Card: field === "card" ? (data.card ?? null) : null,
-    Identity: field === "identity" ? (data.identity ?? null) : null,
-    SecureNote: field === "secureNote" ? (data.secureNote ?? null) : null,
-    SshKey: field === "sshKey" ? (data.sshKey ?? null) : null,
-    Fields: parseJsonArray(row.fields),
-    PasswordHistory: parseJsonArray(row.password_history),
-    Attachments: null,
-    RevisionDate: row.updated_at,
-    CreationDate: row.created_at,
-    DeletedDate: row.deleted_at,
-    Object: "cipher",
-    Edit: true,
-    ViewPassword: true,
-    // 官方 CLI 删除/恢复前会检查 permissions.delete / permissions.restore。
-    Permissions: { Delete: true, Restore: true },
-    CollectionIds: [],
-    Key: row.key,
+  const result: Record<string, unknown> = {
+    object: "cipherDetails",
+    id: row.uuid,
+    type: row.type,
+    creationDate: formatDateRequired(row.created_at),
+    revisionDate: formatDateRequired(row.updated_at),
+    deletedDate: formatDate(row.deleted_at),
+    reprompt: row.reprompt,
+    organizationId: null,
+    key: row.key,
+    attachments: null,
+    organizationUseTotp: true,
+    collectionIds: [],
+    name: blob ? null : row.name,
+    notes: row.notes,
+    fields: parseNullableArray(row.fields),
+    passwordHistory: parseNullableArray(row.password_history),
+    folderId: row.folder_uuid,
+    favorite: row.favorite === 1,
+    archivedDate: null,
+    edit: true,
+    viewPassword: true,
+    permissions: { delete: true, restore: true },
+    data: undefined,
+    login: null,
+    secureNote: null,
+    card: null,
+    identity: null,
+    sshKey: null,
+    bankAccount: null,
+    driversLicense: null,
+    passport: null,
   };
+
+  if (blob) {
+    result.data = row.data;
+  } else if (field !== null) {
+    result[field] = typeData;
+  }
+  if (result.data === undefined) {
+    delete result.data;
+  }
+  return result;
 }
 
 /**

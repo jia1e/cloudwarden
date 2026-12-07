@@ -23,7 +23,7 @@ import { getDb } from "../services/db";
 import { touchUserRevision } from "../services/users";
 import { folderExistsForUser } from "../services/folders";
 
-const cipherTypeSchema = z.number().int().min(1).max(5);
+const cipherTypeSchema = z.number().int().min(1).max(8);
 /** Bitwarden 请求中 favorite 为布尔、reprompt 为 0/1；两者都兼容数字/布尔写法。 */
 const flagSchema = z.union([z.boolean(), z.number().int().min(0).max(1)]);
 const typeObjectSchema = z.record(z.string(), z.unknown()).nullable().optional();
@@ -40,6 +40,10 @@ const cipherFieldShape = {
   identity: typeObjectSchema,
   secureNote: typeObjectSchema,
   sshKey: typeObjectSchema,
+  bankAccount: typeObjectSchema,
+  driversLicense: typeObjectSchema,
+  passport: typeObjectSchema,
+  data: z.string().optional(),
   fields: z.array(z.unknown()).nullable().optional(),
   passwordHistory: z.array(z.unknown()).nullable().optional(),
   reprompt: flagSchema.optional(),
@@ -110,7 +114,7 @@ async function assertFolderExists(
 }
 
 /**
- * lastKnownRevisionDate 冲突检测（M2 采用“客户端版本落后则 409”）：
+ * lastKnownRevisionDate 冲突检测（与 Vaultwarden 一致，客户端版本落后返回 400）：
  * 仅当客户端提供且早于服务端当前 updated_at 时拒绝。
  */
 function assertRevisionMatches(body: UpdateCipherBody, existing: CipherRow): void {
@@ -124,7 +128,7 @@ function assertRevisionMatches(body: UpdateCipherBody, existing: CipherRow): voi
   }
   const current = Date.parse(existing.updated_at);
   if (!Number.isNaN(current) && parsed < current) {
-    throw ApiError.conflict("Revision conflict");
+    throw ApiError.badRequest("The client copy of this cipher is out of date. Resync the client and try again.");
   }
 }
 
@@ -176,9 +180,12 @@ export async function createCipher(c: Context<AppEnv>): Promise<Response> {
     favorite: flagToNumber(body.favorite),
     reprompt: flagToNumber(body.reprompt),
     key: body.key ?? null,
-    data: serializeCipherData(body, body.type),
-    fields: JSON.stringify(body.fields ?? []),
-    passwordHistory: JSON.stringify(body.passwordHistory ?? []),
+    data: body.data ?? serializeCipherData(body, body.type),
+    fields: body.fields === undefined || body.fields === null ? null : JSON.stringify(body.fields),
+    passwordHistory:
+      body.passwordHistory === undefined || body.passwordHistory === null
+        ? null
+        : JSON.stringify(body.passwordHistory),
     folderId: body.folderId ?? null,
   });
 
@@ -208,7 +215,9 @@ export async function updateCipher(c: Context<AppEnv>): Promise<Response> {
 
   const type = body.type ?? existing.type;
   let data = existing.data;
-  if (hasCipherTypeObject(body)) {
+  if (body.data !== undefined) {
+    data = body.data;
+  } else if (hasCipherTypeObject(body)) {
     data = serializeCipherData(body, type);
   } else if (type !== existing.type) {
     // 类型变化但未提供新的类型对象时，清空旧类型的载荷，避免串类型。

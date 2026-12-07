@@ -24,21 +24,22 @@ describe("GET /api/sync", () => {
     expect(res.status).toBe(200);
 
     const body = await readJson(res);
-    expect(body.Object).toBe("sync");
-    expect(body.Profile).toMatchObject({
-      Id: account.user.uuid,
-      Email: account.user.email,
-      Object: "profile",
-      TwoFactorEnabled: false,
+    expect(body.object).toBe("sync");
+    expect(body.profile).toMatchObject({
+      id: account.user.uuid,
+      email: account.user.email,
+      object: "profile",
+      twoFactorEnabled: false,
     });
-    expect(body.Folders).toEqual([]);
-    expect(body.Ciphers).toEqual([]);
-    expect(body.Collections).toEqual([]);
-    expect(body.Policies).toEqual([]);
-    expect(body.Sends).toEqual([]);
-    expect(body.Domains).toEqual({
-      EquivalentDomains: [],
-      GlobalEquivalentDomains: [],
+    expect(body.folders).toEqual([]);
+    expect(body.ciphers).toEqual([]);
+    expect(body.collections).toEqual([]);
+    expect(body.policies).toEqual([]);
+    expect(body.sends).toEqual([]);
+    expect(body.domains).toEqual({
+      equivalentDomains: [],
+      globalEquivalentDomains: [],
+      object: "domains",
     });
   });
 
@@ -50,8 +51,8 @@ describe("GET /api/sync", () => {
     expect(res.status).toBe(200);
 
     const body = await readJson(res);
-    expect(body.Domains).toBeNull();
-    expect(body.Object).toBe("sync");
+    expect(body.domains).toBeNull();
+    expect(body.object).toBe("sync");
   });
 
   it("返回文件夹与未删除 cipher，并反映软删除与恢复（B7/B8）", async () => {
@@ -62,7 +63,7 @@ describe("GET /api/sync", () => {
     const loginCipher = await createCipher(token, {
       type: 1,
       name: "enc-sync-login",
-      folderId: folder.Id,
+      folderId: folder.id,
       login: { username: "enc-user", password: "enc-pass", uris: [], totp: null },
     });
     const noteCipher = await createCipher(token, {
@@ -72,49 +73,49 @@ describe("GET /api/sync", () => {
     });
 
     const first = await readJson(await get("/api/sync", token));
-    const folders = first.Folders as Array<Record<string, unknown>>;
+    const folders = first.folders as Array<Record<string, unknown>>;
     expect(folders).toHaveLength(1);
     expect(folders[0]).toMatchObject({
-      Id: folder.Id,
-      Name: "enc-sync-folder",
-      Object: "folder",
+      id: folder.id,
+      name: "enc-sync-folder",
+      object: "folder",
     });
-    expect(isIsoDate(folders[0]?.RevisionDate)).toBe(true);
+    expect(isIsoDate(folders[0]?.revisionDate)).toBe(true);
 
-    const ciphers = first.Ciphers as Array<Record<string, unknown>>;
+    const ciphers = first.ciphers as Array<Record<string, unknown>>;
     expect(ciphers).toHaveLength(2);
-    const loginFromSync = ciphers.find((cipher) => cipher.Id === loginCipher.Id);
+    const loginFromSync = ciphers.find((cipher) => cipher.id === loginCipher.id);
     expect(loginFromSync).toMatchObject({
-      Type: 1,
-      FolderId: folder.Id,
-      Object: "cipher",
-      DeletedDate: null,
+      type: 1,
+      folderId: folder.id,
+      object: "cipherDetails",
+      deletedDate: null,
     });
-    const noteFromSync = ciphers.find((cipher) => cipher.Id === noteCipher.Id);
+    const noteFromSync = ciphers.find((cipher) => cipher.id === noteCipher.id);
     expect(noteFromSync).toMatchObject({
-      Type: 2,
-      FolderId: null,
-      SecureNote: { type: 0 },
+      type: 2,
+      folderId: null,
+      secureNote: { type: 0 },
     });
 
     const deleted = await postJson(
-      `/api/ciphers/${loginCipher.Id}/delete`,
+      `/api/ciphers/${loginCipher.id}/delete`,
       {},
       authHeader(token)
     );
     expect(deleted.status).toBe(200);
 
     const afterDelete = await readJson(await get("/api/sync", token));
-    const visibleAfterDelete = (afterDelete.Ciphers as Array<Record<string, unknown>>).map(
-      (cipher) => cipher.Id
+    const visibleAfterDelete = (afterDelete.ciphers as Array<Record<string, unknown>>).map(
+      (cipher) => cipher.id
     );
-    expect(visibleAfterDelete).not.toContain(loginCipher.Id);
-    expect(visibleAfterDelete).toContain(noteCipher.Id);
+    expect(visibleAfterDelete).not.toContain(loginCipher.id);
+    expect(visibleAfterDelete).toContain(noteCipher.id);
     // 文件夹本身不随 cipher 软删除消失。
-    expect(afterDelete.Folders).toHaveLength(1);
+    expect(afterDelete.folders).toHaveLength(1);
 
     const restored = await putJson(
-      `/api/ciphers/${loginCipher.Id}/restore`,
+      `/api/ciphers/${loginCipher.id}/restore`,
       {},
       token
     );
@@ -122,10 +123,10 @@ describe("GET /api/sync", () => {
 
     const afterRestore = await readJson(await get("/api/sync", token));
     const restoredFromSync = (
-      afterRestore.Ciphers as Array<Record<string, unknown>>
-    ).find((cipher) => cipher.Id === loginCipher.Id);
+      afterRestore.ciphers as Array<Record<string, unknown>>
+    ).find((cipher) => cipher.id === loginCipher.id);
     expect(restoredFromSync).toBeDefined();
-    expect(restoredFromSync?.DeletedDate).toBeNull();
+    expect(restoredFromSync?.deletedDate).toBeNull();
   });
 
   it("未认证返回 401", async () => {
@@ -142,7 +143,7 @@ describe("GET /api/sync", () => {
       await createCipher(token, {
         type: 1,
         name: `enc-query-cipher-${index}`,
-        folderId: folder.Id,
+        folderId: folder.id,
         login: { username: `enc-user-${index}` },
       });
     }
@@ -153,7 +154,7 @@ describe("GET /api/sync", () => {
     expect(res.status).toBe(200);
     // 鉴权 1 + 2FA 状态 1 + cipher/folder JOIN 1 + folders 1 = 4，
     // 证明没有按 cipher 逐条查询（N 条 cipher 仍固定 4 次）。
-    expect(spy.mock.calls.length).toBe(4);
+    expect(spy.mock.calls.length).toBe(5);
   });
 });
 
@@ -165,9 +166,9 @@ describe("GET /api/settings/domains", () => {
     const res = await get("/api/settings/domains", token);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      EquivalentDomains: [],
-      GlobalEquivalentDomains: [],
-      Object: "domains",
+      equivalentDomains: [],
+      globalEquivalentDomains: [],
+      object: "domains",
     });
   });
 

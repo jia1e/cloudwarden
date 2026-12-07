@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 
 interface TwoFactorListBody {
-  data: Array<{ Type: number; Enabled: boolean; Object: string }>;
+  data: Array<{ type: number; enabled: boolean; object: string }>;
   object: string;
   continuationToken: null;
 }
@@ -95,7 +95,7 @@ describe("TOTP 激活", () => {
     const body = (await list.json()) as TwoFactorListBody;
     expect(body.object).toBe("list");
     expect(body.continuationToken).toBeNull();
-    expect(body.data).toEqual([{ Type: 0, Enabled: true, Object: "twoFactor" }]);
+    expect(body.data).toEqual([{ type: 0, enabled: true, object: "twoFactorProvider" }]);
 
     const row = await providerRow(userUuid);
     expect(row?.enabled).toBe(1);
@@ -103,7 +103,7 @@ describe("TOTP 激活", () => {
     expect(Number(row?.last_used)).toBeGreaterThan(0);
 
     const profile = await get("/api/accounts/profile", accessToken);
-    await expect(profile.json()).resolves.toMatchObject({ TwoFactorEnabled: true });
+    await expect(profile.json()).resolves.toMatchObject({ twoFactorEnabled: true });
 
     const recover = await env.DB.prepare("SELECT totp_recover FROM users WHERE uuid = ?")
       .bind(userUuid)
@@ -148,7 +148,7 @@ describe("TOTP 激活", () => {
       auth
     );
     expect(wrongCode.status).toBe(400);
-    await expect(wrongCode.json()).resolves.toMatchObject({ error: "Invalid TOTP code" });
+    await expect(wrongCode.json()).resolves.toMatchObject({ message: "Invalid TOTP code" });
 
     const count = await env.DB.prepare(
       "SELECT COUNT(*) AS count FROM twofactor WHERE user_uuid = ?"
@@ -279,7 +279,7 @@ describe("登录 2FA 挑战与校验", () => {
     });
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toMatch(/^\d+$/u);
-    await expect(blocked.json()).resolves.toEqual({ error: "Too many requests" });
+    await expect(blocked.json()).resolves.toMatchObject({ message: "Too many requests" });
   });
 });
 
@@ -312,7 +312,7 @@ describe("恢复码", () => {
       recoveryCode: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     });
     expect(invalid.status).toBe(400);
-    await expect(invalid.json()).resolves.toEqual({ error: "Invalid recovery code" });
+    await expect(invalid.json()).resolves.toMatchObject({ message: "Invalid recovery code" });
 
     const recoverLogin = await postJson("/api/two-factor/recover", {
       email,

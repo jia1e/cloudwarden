@@ -1,3 +1,5 @@
+import { formatDateRequired } from "../lib/dates";
+
 /** `folders` 表行（snake_case，与 D1 一致）。 */
 export interface FolderRecord {
   uuid: string;
@@ -25,10 +27,10 @@ function nextTimestamp(previous: string): string {
 /** 文件夹响应（protocol.md 6.3）。 */
 export function toFolderJson(folder: FolderRecord): Record<string, unknown> {
   return {
-    Id: folder.uuid,
-    Name: folder.name,
-    RevisionDate: folder.updated_at,
-    Object: "folder",
+    id: folder.uuid,
+    revisionDate: formatDateRequired(folder.updated_at),
+    name: folder.name,
+    object: "folder",
   };
 }
 

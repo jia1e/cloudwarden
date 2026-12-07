@@ -16,6 +16,12 @@ describe("health endpoints", () => {
     const res = await SELF.fetch("https://cloudwarden.test/does-not-exist");
 
     expect(res.status).toBe(404);
-    await expect(res.json()).resolves.toEqual({ error: "Not Found" });
+    await expect(res.json()).resolves.toEqual({
+      error: {
+        code: 404,
+        reason: "Not Found",
+        description: "The requested resource could not be found.",
+      },
+    });
   });
 });

@@ -1,8 +1,11 @@
-import type { DeviceRecord, UserRecord } from "../types";
+import { buildAccountKeys } from "../lib/account-keys";
+import { formatDate, formatDateRequired } from "../lib/dates";
+import type { DeviceRecord, UserRecord, UserSignatureKeyPairRecord } from "../types";
 
 const USER_COLUMNS = `uuid, email, name, password_hash, password_hint,
   client_kdf_type, client_kdf_iter, client_kdf_memory, client_kdf_parallelism,
   key, private_key, public_key, security_stamp, totp_secret, totp_recover,
+  signed_public_key, security_state, security_version, key_id, v2_upgrade_token,
   enabled, verified_at, created_at, updated_at`;
 
 export function normalizeEmail(email: string): string {
@@ -23,6 +26,12 @@ export async function findUserById(db: D1Database, uuid: string): Promise<UserRe
     .first<UserRecord>();
 }
 
+export interface NewSignatureKeyPairInput {
+  signatureAlgorithm: number;
+  signingKey: string;
+  verifyingKey: string;
+}
+
 export interface NewUserInput {
   email: string;
   name: string;
@@ -35,6 +44,12 @@ export interface NewUserInput {
   kdfIterations: number;
   kdfMemory: number | null;
   kdfParallelism: number | null;
+  signedPublicKey?: string | null;
+  securityState?: string | null;
+  securityVersion?: number | null;
+  keyId?: string | null;
+  v2UpgradeToken?: string | null;
+  signatureKeyPair?: NewSignatureKeyPairInput | null;
 }
 
 export async function insertUser(db: D1Database, input: NewUserInput): Promise<UserRecord> {
@@ -48,8 +63,11 @@ export async function insertUser(db: D1Database, input: NewUserInput): Promise<U
         uuid, email, name, password_hash, password_hint,
         client_kdf_type, client_kdf_iter, client_kdf_memory, client_kdf_parallelism,
         key, private_key, public_key, security_stamp,
-        totp_secret, totp_recover, enabled, verified_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 1, NULL, ?, ?)`
+        totp_secret, totp_recover,
+        signed_public_key, security_state, security_version, key_id, v2_upgrade_token,
+        enabled, verified_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL,
+        ?, ?, ?, ?, ?, 1, NULL, ?, ?)`
     )
     .bind(
       uuid,
@@ -65,10 +83,19 @@ export async function insertUser(db: D1Database, input: NewUserInput): Promise<U
       input.privateKey,
       input.publicKey,
       securityStamp,
+      input.signedPublicKey ?? null,
+      input.securityState ?? null,
+      input.securityVersion ?? null,
+      input.keyId ?? null,
+      input.v2UpgradeToken ?? null,
       now,
       now
     )
     .run();
+
+  if (input.signatureKeyPair) {
+    await insertSignatureKeyPair(db, uuid, input.signatureKeyPair);
+  }
 
   const user = await findUserById(db, uuid);
   if (!user) {
@@ -157,26 +184,34 @@ export async function touchUserRevision(db: D1Database, uuid: string): Promise<v
   await db.prepare("UPDATE users SET updated_at = ? WHERE uuid = ?").bind(next, uuid).run();
 }
 
-export function toProfileJson(user: UserRecord, twoFactorEnabled = false): Record<string, unknown> {
+export function toProfileJson(
+  user: UserRecord,
+  twoFactorEnabled = false,
+  signatureKeyPair: UserSignatureKeyPairRecord | null = null
+): Record<string, unknown> {
   return {
-    Id: user.uuid,
-    Name: user.name,
-    Email: user.email,
-    EmailVerified: user.verified_at !== null,
-    Premium: true,
-    PremiumFromOrganization: false,
-    Culture: "en-US",
-    TwoFactorEnabled: twoFactorEnabled,
-    Key: user.key,
-    PrivateKey: user.private_key,
-    SecurityStamp: user.security_stamp,
-    Organizations: [],
-    Providers: [],
-    ProviderOrganizations: [],
-    ForcePasswordReset: false,
-    UsesKeyConnector: false,
-    CreationDate: user.created_at,
-    Object: "profile",
+    _status: user.password_hash.length > 0 ? 1 : 0,
+    accountKeys: buildAccountKeys(user, signatureKeyPair),
+    id: user.uuid,
+    name: user.name,
+    email: user.email,
+    emailVerified: user.verified_at !== null,
+    premium: true,
+    premiumFromOrganization: false,
+    culture: "en-US",
+    twoFactorEnabled,
+    key: user.key,
+    privateKey: user.private_key,
+    securityStamp: user.security_stamp,
+    organizations: [],
+    organizationsNew: [],
+    providers: [],
+    providerOrganizations: [],
+    forcePasswordReset: false,
+    avatarColor: user.avatar_color ?? null,
+    usesKeyConnector: false,
+    creationDate: formatDateRequired(user.created_at),
+    object: "profile",
   };
 }
 
@@ -256,11 +291,56 @@ export async function updateDevicePushToken(
 
 export function toDeviceJson(device: DeviceRecord): Record<string, unknown> {
   return {
-    Id: device.uuid,
-    Name: device.name,
-    Type: device.atype,
-    Identifier: device.uuid,
-    CreationDate: device.created_at,
-    Object: "device",
+    id: device.uuid,
+    name: device.name,
+    type: device.atype,
+    identifier: device.uuid,
+    creationDate: formatDateRequired(device.created_at),
+    lastActivityDate: formatDateRequired(device.updated_at),
+    isTrusted: false,
+    object: "device",
   };
+}
+
+const SIGNATURE_KEY_PAIR_COLUMNS =
+  "uuid, user_uuid, signature_algorithm, signing_key, verifying_key, created_at, updated_at";
+
+export async function findSignatureKeyPair(
+  db: D1Database,
+  userUuid: string
+): Promise<UserSignatureKeyPairRecord | null> {
+  return await db
+    .prepare(
+      `SELECT ${SIGNATURE_KEY_PAIR_COLUMNS} FROM user_signature_key_pairs WHERE user_uuid = ?`
+    )
+    .bind(userUuid)
+    .first<UserSignatureKeyPairRecord>();
+}
+
+export async function insertSignatureKeyPair(
+  db: D1Database,
+  userUuid: string,
+  input: NewSignatureKeyPairInput
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO user_signature_key_pairs
+        (uuid, user_uuid, signature_algorithm, signing_key, verifying_key, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      crypto.randomUUID(),
+      userUuid,
+      input.signatureAlgorithm,
+      input.signingKey,
+      input.verifyingKey,
+      now,
+      now
+    )
+    .run();
+}
+
+export function formatOptionalDate(value: string | null): string | null {
+  return formatDate(value);
 }

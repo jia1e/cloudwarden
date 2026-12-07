@@ -4,29 +4,29 @@ import { postJson } from "./helpers/http";
 import { createTestUser } from "./helpers/users";
 
 describe("POST /identity/accounts/prelogin", () => {
-  it("returns default KDF parameters for unknown emails", async () => {
-    const res = await postJson("/identity/accounts/prelogin", {
-      email: "nobody@example.com",
-    });
+  it("returns deterministic lowercase KDF parameters for unknown emails", async () => {
+    const body = { email: "nobody@example.com" };
+    const first = await postJson("/identity/accounts/prelogin", body);
+    const second = await postJson("/identity/accounts/prelogin", body);
 
-    expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toMatchObject({
-      Kdf: 0,
-      KdfIterations: 600_000,
-      KdfMemory: null,
-      KdfParallelism: null,
-      kdf: 0,
-      kdfIterations: 600_000,
-      kdfMemory: null,
-      kdfParallelism: null,
-      kdfSettings: {
-        kdfType: 0,
-        iterations: 600_000,
-        memory: null,
-        parallelism: null,
-      },
-      salt: null,
-      Object: "prelogin",
+    expect(first.status).toBe(200);
+    const payload = (await first.json()) as Record<string, unknown>;
+    const repeated = (await second.json()) as Record<string, unknown>;
+    expect(payload).toEqual(repeated);
+    expect(Object.keys(payload).sort()).toEqual([
+      "kdf",
+      "kdfIterations",
+      "kdfMemory",
+      "kdfParallelism",
+      "kdfSettings",
+      "salt",
+    ]);
+    expect(payload.salt).toBeNull();
+    expect(payload.kdfSettings).toMatchObject({
+      kdfType: payload.kdf,
+      iterations: payload.kdfIterations,
+      memory: payload.kdfMemory,
+      parallelism: payload.kdfParallelism,
     });
   });
 
@@ -45,10 +45,6 @@ describe("POST /identity/accounts/prelogin", () => {
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toMatchObject({
-      Kdf: 1,
-      KdfIterations: 3,
-      KdfMemory: 65_536,
-      KdfParallelism: 4,
       kdf: 1,
       kdfIterations: 3,
       kdfMemory: 65_536,
@@ -56,11 +52,17 @@ describe("POST /identity/accounts/prelogin", () => {
     });
   });
 
+  it("is also exposed at /api/accounts/prelogin", async () => {
+    const res = await postJson("/api/accounts/prelogin", { email: "api-prelogin@example.com" });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toHaveProperty("kdf");
+  });
+
   it("rejects a request without an email", async () => {
     const res = await postJson("/identity/accounts/prelogin", { email: "   " });
 
     expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toMatchObject({ error: "Invalid request" });
+    await expect(res.json()).resolves.toMatchObject({ message: "Invalid request" });
   });
 
   it("rejects malformed JSON with a 400 instead of a 500", async () => {
@@ -71,6 +73,6 @@ describe("POST /identity/accounts/prelogin", () => {
     });
 
     expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toEqual({ error: "Invalid JSON body" });
+    await expect(res.json()).resolves.toMatchObject({ message: "Invalid JSON body" });
   });
 });

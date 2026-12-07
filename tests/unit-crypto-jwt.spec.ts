@@ -72,7 +72,7 @@ describe("lib/jwt", () => {
       client_id: "cli",
       device: "device-1",
       sstamp: "stamp",
-      iss: "cloudwarden",
+      iss: "cloudwarden|login",
     });
   });
 

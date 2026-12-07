@@ -21,7 +21,7 @@ describe("M4 hardening", () => {
     });
 
     expect(res.status).toBe(413);
-    await expect(res.json()).resolves.toEqual({ error: "Payload too large" });
+    await expect(res.json()).resolves.toMatchObject({ message: "Payload too large" });
   });
 
   it("rejects other payloads larger than 256 KiB", async () => {
@@ -33,6 +33,6 @@ describe("M4 hardening", () => {
     });
 
     expect(res.status).toBe(413);
-    await expect(res.json()).resolves.toEqual({ error: "Payload too large" });
+    await expect(res.json()).resolves.toMatchObject({ message: "Payload too large" });
   });
 });

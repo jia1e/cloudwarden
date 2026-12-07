@@ -27,7 +27,7 @@ describe("POST /accounts/register", () => {
   it("registers a legacy-format user and stores an HMAC instead of the client hash", async () => {
     const email = "register-legacy@example.com";
     const body = await legacyBody(email);
-    const res = await postJson("/accounts/register", body);
+    const res = await postJson("/api/accounts/register", body);
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({
@@ -84,24 +84,24 @@ describe("POST /accounts/register", () => {
     const body = await legacyBody(email);
     delete (body as Record<string, unknown>).masterPasswordHint;
 
-    const res = await postJson("/accounts/register", body);
+    const res = await postJson("/api/accounts/register", body);
     expect(res.status).toBe(200);
   });
 
-  it("rejects duplicate emails with 409", async () => {
+  it("rejects duplicate emails with 400", async () => {
     const email = "register-dup@example.com";
-    expect((await postJson("/accounts/register", await legacyBody(email))).status).toBe(200);
+    expect((await postJson("/api/accounts/register", await legacyBody(email))).status).toBe(200);
 
-    const second = await postJson("/accounts/register", await legacyBody(email));
-    expect(second.status).toBe(409);
-    await expect(second.json()).resolves.toEqual({ error: "User already exists" });
+    const second = await postJson("/api/accounts/register", await legacyBody(email));
+    expect(second.status).toBe(400);
+    await expect(second.json()).resolves.toEqual(expect.objectContaining({ message: "Registration not allowed or user already exists" }));
   });
 
   it("rejects a mismatched salt in the current format", async () => {
     const email = "register-salt@example.com";
     const kdf = { kdfType: 0, iterations: 100_000, memory: null, parallelism: null };
 
-    const res = await postJson("/accounts/register", {
+    const res = await postJson("/api/accounts/register", {
       email,
       masterPasswordAuthentication: {
         hash: await computeClientHash(email, "password123", 100_000),
@@ -112,7 +112,7 @@ describe("POST /accounts/register", () => {
     });
 
     expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toMatchObject({ error: "Invalid salt" });
+    await expect(res.json()).resolves.toMatchObject({ message: "Invalid salt" });
   });
 
   it("rejects out-of-range KDF parameters", async () => {
@@ -122,16 +122,16 @@ describe("POST /accounts/register", () => {
       kdfIterations: 1,
     };
 
-    const res = await postJson("/accounts/register", body);
+    const res = await postJson("/api/accounts/register", body);
     expect(res.status).toBe(400);
-    await expect(res.json()).resolves.toMatchObject({ error: "Invalid KDF iterations" });
+    await expect(res.json()).resolves.toMatchObject({ message: "Invalid KDF iterations" });
   });
 
   it("rejects a name longer than 50 characters", async () => {
     const email = "register-name@example.com";
     const body = { ...(await legacyBody(email)), name: "x".repeat(51) };
 
-    const res = await postJson("/accounts/register", body);
+    const res = await postJson("/api/accounts/register", body);
     expect(res.status).toBe(400);
   });
 

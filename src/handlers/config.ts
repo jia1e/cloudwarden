@@ -14,15 +14,31 @@ export function getConfig(c: Context<AppEnv>): Response {
   return c.json({
     version: SERVER_VERSION,
     gitHash: null,
-    server: null,
+    server: {
+      name: "Cloudwarden",
+      url: "https://github.com/cloudwarden/cloudwarden",
+    },
+    settings: {
+      disableUserRegistration: false,
+      suppressOnboardingInterstitials: false,
+    },
     environment: {
-      cloudRegion: null,
       vault: origin,
       api: `${origin}/api`,
       identity: `${origin}/identity`,
       notifications: `${origin}/notifications`,
+      sso: "",
+      cloudRegion: null,
+      fillAssistRules: null,
     },
-    featureStates: {},
+    push: {
+      pushTechnology: 0,
+      vapidPublicKey: null,
+    },
+    featureStates: {
+      "pm-19148-innovation-archive": true,
+    },
+    communication: null,
     object: "config",
   });
 }

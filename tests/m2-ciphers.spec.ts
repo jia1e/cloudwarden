@@ -43,7 +43,7 @@ describe("ciphers 创建与读取", () => {
         name: "enc-login-name",
         notes: "enc-login-notes",
         favorite: true,
-        folderId: folder.Id,
+        folderId: folder.id,
         login: LOGIN_DATA,
         fields: FIELDS,
         passwordHistory: PASSWORD_HISTORY,
@@ -55,42 +55,46 @@ describe("ciphers 创建与读取", () => {
     expect(res.status).toBe(200);
     const cipher = await readJson(res);
 
-    expect(typeof cipher.Id).toBe("string");
+    expect(typeof cipher.id).toBe("string");
     expect(cipher).toMatchObject({
-      OrganizationId: null,
-      FolderId: folder.Id,
-      Type: 1,
-      Name: "enc-login-name",
-      Notes: "enc-login-notes",
-      Favorite: true,
-      Reprompt: 1,
-      Card: null,
-      Identity: null,
-      SecureNote: null,
-      SshKey: null,
-      Attachments: null,
-      DeletedDate: null,
-      Object: "cipher",
-      Edit: true,
-      ViewPassword: true,
-      Key: null,
+      organizationId: null,
+      folderId: folder.id,
+      type: 1,
+      name: "enc-login-name",
+      notes: "enc-login-notes",
+      favorite: true,
+      reprompt: 1,
+      card: null,
+      identity: null,
+      secureNote: null,
+      sshKey: null,
+      attachments: null,
+      deletedDate: null,
+      object: "cipherDetails",
+      edit: true,
+      viewPassword: true,
+      key: null,
     });
-    expect(cipher.Login).toEqual(LOGIN_DATA);
-    expect(cipher.Fields).toEqual(FIELDS);
-    expect(cipher.PasswordHistory).toEqual(PASSWORD_HISTORY);
-    expect(isIsoDate(cipher.RevisionDate)).toBe(true);
-    expect(isIsoDate(cipher.CreationDate)).toBe(true);
-    expect(cipher.Permissions).toEqual({ Delete: true, Restore: true });
-    expect(cipher.CollectionIds).toEqual([]);
+    expect(cipher.login).toMatchObject(LOGIN_DATA);
+    expect((cipher.login as Record<string, unknown>).uri).toBe("https://example.com");
+    expect(cipher.fields).toEqual(FIELDS);
+    expect(cipher.passwordHistory).toEqual(PASSWORD_HISTORY);
+    for (const key of ["notes", "reprompt", "edit", "viewPassword"]) {
+      expect(cipher[key]).toBeDefined();
+    }
+    expect(isIsoDate(cipher.revisionDate)).toBe(true);
+    expect(isIsoDate(cipher.creationDate)).toBe(true);
+    expect(cipher.permissions).toEqual({ delete: true, restore: true });
+    expect(cipher.collectionIds).toEqual([]);
 
-    const fetched = await readJson(await get(`/api/ciphers/${cipher.Id}`, token));
+    const fetched = await readJson(await get(`/api/ciphers/${cipher.id}`, token));
     expect(fetched).toEqual(cipher);
 
     const list = await readJson(await get("/api/ciphers", token));
     expect(list.object).toBe("list");
     expect(list.continuationToken).toBeNull();
     expect(listData(list)).toHaveLength(1);
-    expect(listData(list)[0]?.Id).toBe(cipher.Id);
+    expect(listData(list)[0]?.id).toBe(cipher.id);
   });
 
   it("支持 POST /api/ciphers/create 别名", async () => {
@@ -103,8 +107,8 @@ describe("ciphers 创建与读取", () => {
     );
     expect(res.status).toBe(200);
     const cipher = await readJson(res);
-    expect(cipher).toMatchObject({ Type: 2, Name: "enc-alias-note" });
-    expect(cipher.SecureNote).toEqual({ type: 0 });
+    expect(cipher).toMatchObject({ type: 2, name: "enc-alias-note" });
+    expect(cipher.secureNote).toEqual({ type: 0 });
   });
 
   it("创建 secure note/card 时类型字段不串（B5）", async () => {
@@ -115,8 +119,8 @@ describe("ciphers 创建与读取", () => {
       name: "enc-secure-note",
       secureNote: { type: 0 },
     });
-    expect(note).toMatchObject({ Type: 2, Login: null, Card: null });
-    expect(note.SecureNote).toEqual({ type: 0 });
+    expect(note).toMatchObject({ type: 2, login: null, card: null });
+    expect(note.secureNote).toEqual({ type: 0 });
 
     const cardData = {
       cardholderName: "enc-cardholder",
@@ -131,12 +135,12 @@ describe("ciphers 创建与读取", () => {
       name: "enc-card",
       card: cardData,
     });
-    expect(card).toMatchObject({ Type: 3, Login: null, SecureNote: null });
-    expect(card.Card).toEqual(cardData);
+    expect(card).toMatchObject({ type: 3, login: null, secureNote: null });
+    expect(card.card).toEqual(cardData);
 
-    const noteAgain = await readJson(await get(`/api/ciphers/${note.Id}`, token));
-    expect(noteAgain.SecureNote).toEqual({ type: 0 });
-    expect(noteAgain.Card).toBeNull();
+    const noteAgain = await readJson(await get(`/api/ciphers/${note.id}`, token));
+    expect(noteAgain.secureNote).toEqual({ type: 0 });
+    expect(noteAgain.card).toBeNull();
   });
 });
 
@@ -147,10 +151,10 @@ describe("ciphers 更新", () => {
     const created = await createCipher(token, {
       type: 1,
       name: "enc-before",
-      folderId: folder.Id,
+      folderId: folder.id,
       login: LOGIN_DATA,
     });
-    expect(isIsoDate(created.RevisionDate)).toBe(true);
+    expect(isIsoDate(created.revisionDate)).toBe(true);
 
     const newLogin = {
       uris: [{ match: null, uri: "https://updated.example.com" }],
@@ -159,7 +163,7 @@ describe("ciphers 更新", () => {
       totp: null,
     };
     const res = await putJson(
-      `/api/ciphers/${created.Id}`,
+      `/api/ciphers/${created.id}`,
       {
         type: 1,
         name: "enc-after",
@@ -171,33 +175,34 @@ describe("ciphers 更新", () => {
         passwordHistory: [],
         reprompt: 0,
         key: null,
-        lastKnownRevisionDate: created.RevisionDate,
+        lastKnownRevisionDate: created.revisionDate,
       },
       token
     );
     expect(res.status).toBe(200);
     const updated = await readJson(res);
     expect(updated).toMatchObject({
-      Id: created.Id,
-      Type: 1,
-      Name: "enc-after",
-      Notes: "enc-updated-notes",
-      Favorite: false,
-      Reprompt: 0,
-      FolderId: null,
+      id: created.id,
+      type: 1,
+      name: "enc-after",
+      notes: "enc-updated-notes",
+      favorite: false,
+      reprompt: 0,
+      folderId: null,
     });
-    expect(updated.Login).toEqual(newLogin);
-    expect(isIsoDate(updated.RevisionDate)).toBe(true);
-    expect(Date.parse(updated.RevisionDate as string)).toBeGreaterThan(
-      Date.parse(created.RevisionDate as string)
+    expect(updated.login).toMatchObject(newLogin);
+    expect((updated.login as Record<string, unknown>).uri).toBe("https://updated.example.com");
+    expect(isIsoDate(updated.revisionDate)).toBe(true);
+    expect(Date.parse(updated.revisionDate as string)).toBeGreaterThan(
+      Date.parse(created.revisionDate as string)
     );
 
     const sync = await readJson(await get("/api/sync", token));
-    const fromSync = (sync.Ciphers as Array<Record<string, unknown>>).find(
-      (cipher) => cipher.Id === created.Id
+    const fromSync = (sync.ciphers as Array<Record<string, unknown>>).find(
+      (cipher) => cipher.id === created.id
     );
-    expect(fromSync?.Name).toBe("enc-after");
-    expect(fromSync?.FolderId).toBeNull();
+    expect(fromSync?.name).toBe("enc-after");
+    expect(fromSync?.folderId).toBeNull();
   });
 
   it("POST /api/ciphers/:id 与 PUT 等价，可局部更新", async () => {
@@ -209,42 +214,42 @@ describe("ciphers 更新", () => {
     });
 
     const res = await postJson(
-      `/api/ciphers/${created.Id}`,
+      `/api/ciphers/${created.id}`,
       { name: "enc-partial-after" },
       authHeader(token)
     );
     expect(res.status).toBe(200);
     const updated = await readJson(res);
-    expect(updated.Name).toBe("enc-partial-after");
-    expect(updated.SecureNote).toEqual({ type: 0 });
-    expect(updated.Type).toBe(2);
+    expect(updated.name).toBe("enc-partial-after");
+    expect(updated.secureNote).toEqual({ type: 0 });
+    expect(updated.type).toBe(2);
   });
 
-  it("lastKnownRevisionDate 落后时返回 409，非法时间返回 400", async () => {
+  it("lastKnownRevisionDate 落后时返回 400，非法时间返回 400", async () => {
     const { token } = await newAccount("m2-cipher-conflict@example.com");
     const created = await createCipher(token, {
       type: 1,
       name: "enc-conflict",
       login: LOGIN_DATA,
     });
-    expect(isIsoDate(created.RevisionDate)).toBe(true);
+    expect(isIsoDate(created.revisionDate)).toBe(true);
 
     const first = await putJson(
-      `/api/ciphers/${created.Id}`,
-      { name: "enc-conflict-v1", lastKnownRevisionDate: created.RevisionDate },
+      `/api/ciphers/${created.id}`,
+      { name: "enc-conflict-v1", lastKnownRevisionDate: created.revisionDate },
       token
     );
     expect(first.status).toBe(200);
 
     const stale = await putJson(
-      `/api/ciphers/${created.Id}`,
-      { name: "enc-conflict-v2", lastKnownRevisionDate: created.RevisionDate },
+      `/api/ciphers/${created.id}`,
+      { name: "enc-conflict-v2", lastKnownRevisionDate: created.revisionDate },
       token
     );
-    expect(stale.status).toBe(409);
+    expect(stale.status).toBe(400);
 
     const invalid = await putJson(
-      `/api/ciphers/${created.Id}`,
+      `/api/ciphers/${created.id}`,
       { name: "enc-conflict-v3", lastKnownRevisionDate: "not-a-date" },
       token
     );
@@ -262,27 +267,27 @@ describe("ciphers 软删除 / 恢复 / 永久删除", () => {
     });
 
     const res = await postJson(
-      `/api/ciphers/${created.Id}/delete`,
+      `/api/ciphers/${created.id}/delete`,
       {},
       authHeader(token)
     );
     expect(res.status).toBe(200);
     const deleted = await readJson(res);
-    expect(deleted.Id).toBe(created.Id);
-    expect(isIsoDate(deleted.DeletedDate)).toBe(true);
+    expect(deleted.id).toBe(created.id);
+    expect(isIsoDate(deleted.deletedDate)).toBe(true);
 
-    expect((await get(`/api/ciphers/${created.Id}`, token)).status).toBe(404);
+    expect((await get(`/api/ciphers/${created.id}`, token)).status).toBe(404);
     expect(listData(await readJson(await get("/api/ciphers", token)))).toHaveLength(0);
     const sync = await readJson(await get("/api/sync", token));
-    expect(sync.Ciphers).toEqual([]);
+    expect(sync.ciphers).toEqual([]);
 
     const again = await postJson(
-      `/api/ciphers/${created.Id}/delete`,
+      `/api/ciphers/${created.id}/delete`,
       {},
       authHeader(token)
     );
     expect(again.status).toBe(200);
-    expect((await readJson(again)).DeletedDate).toBe(deleted.DeletedDate);
+    expect((await readJson(again)).deletedDate).toBe(deleted.deletedDate);
 
     // PUT 别名同样可用。
     const createdAgain = await createCipher(token, {
@@ -291,7 +296,7 @@ describe("ciphers 软删除 / 恢复 / 永久删除", () => {
       secureNote: { type: 0 },
     });
     const putRes = await putJson(
-      `/api/ciphers/${createdAgain.Id}/delete`,
+      `/api/ciphers/${createdAgain.id}/delete`,
       {},
       token
     );
@@ -305,14 +310,14 @@ describe("ciphers 软删除 / 恢复 / 永久删除", () => {
       name: "enc-restore",
       login: LOGIN_DATA,
     });
-    await postJson(`/api/ciphers/${created.Id}/delete`, {}, authHeader(token));
+    await postJson(`/api/ciphers/${created.id}/delete`, {}, authHeader(token));
 
-    const res = await putJson(`/api/ciphers/${created.Id}/restore`, {}, token);
+    const res = await putJson(`/api/ciphers/${created.id}/restore`, {}, token);
     expect(res.status).toBe(200);
     const restored = await readJson(res);
-    expect(restored.DeletedDate).toBeNull();
+    expect(restored.deletedDate).toBeNull();
 
-    const fetched = await get(`/api/ciphers/${created.Id}`, token);
+    const fetched = await get(`/api/ciphers/${created.id}`, token);
     expect(fetched.status).toBe(200);
     expect(listData(await readJson(await get("/api/ciphers", token)))).toHaveLength(1);
   });
@@ -323,21 +328,21 @@ describe("ciphers 软删除 / 恢复 / 永久删除", () => {
     const created = await createCipher(token, {
       type: 1,
       name: "enc-permanent",
-      folderId: folder.Id,
+      folderId: folder.id,
       login: LOGIN_DATA,
     });
 
-    const res = await request(`/api/ciphers/${created.Id}`, {
+    const res = await request(`/api/ciphers/${created.id}`, {
       method: "DELETE",
       headers: authHeader(token),
     });
     expect(res.status).toBe(204);
-    expect((await get(`/api/ciphers/${created.Id}`, token)).status).toBe(404);
+    expect((await get(`/api/ciphers/${created.id}`, token)).status).toBe(404);
 
     const join = await env.DB.prepare(
       "SELECT COUNT(*) AS count FROM folders_ciphers WHERE cipher_uuid = ?"
     )
-      .bind(created.Id)
+      .bind(created.id)
       .first<{ count: number }>();
     expect(join?.count).toBe(0);
 
@@ -347,13 +352,13 @@ describe("ciphers 软删除 / 恢复 / 永久删除", () => {
       name: "enc-permanent-trash",
       secureNote: { type: 0 },
     });
-    await postJson(`/api/ciphers/${trashed.Id}/delete`, {}, authHeader(token));
-    const purge = await request(`/api/ciphers/${trashed.Id}`, {
+    await postJson(`/api/ciphers/${trashed.id}/delete`, {}, authHeader(token));
+    const purge = await request(`/api/ciphers/${trashed.id}`, {
       method: "DELETE",
       headers: authHeader(token),
     });
     expect(purge.status).toBe(204);
-    expect((await get(`/api/ciphers/${trashed.Id}`, token)).status).toBe(404);
+    expect((await get(`/api/ciphers/${trashed.id}`, token)).status).toBe(404);
   });
 });
 
@@ -365,27 +370,27 @@ describe("ciphers 移动与批量操作", () => {
     const created = await createCipher(token, {
       type: 1,
       name: "enc-movable",
-      folderId: folderA.Id,
+      folderId: folderA.id,
       login: LOGIN_DATA,
     });
 
     const moved = await postJson(
       "/api/ciphers/move",
-      { ids: [created.Id], folderId: folderB.Id },
+      { ids: [created.id], folderId: folderB.id },
       authHeader(token)
     );
     expect(moved.status).toBe(204);
-    const afterMove = await readJson(await get(`/api/ciphers/${created.Id}`, token));
-    expect(afterMove.FolderId).toBe(folderB.Id);
+    const afterMove = await readJson(await get(`/api/ciphers/${created.id}`, token));
+    expect(afterMove.folderId).toBe(folderB.id);
 
     const movedOut = await putJson(
       "/api/ciphers/move",
-      { ids: [created.Id], folderId: null },
+      { ids: [created.id], folderId: null },
       token
     );
     expect(movedOut.status).toBe(204);
-    const afterMoveOut = await readJson(await get(`/api/ciphers/${created.Id}`, token));
-    expect(afterMoveOut.FolderId).toBeNull();
+    const afterMoveOut = await readJson(await get(`/api/ciphers/${created.id}`, token));
+    expect(afterMoveOut.folderId).toBeNull();
   });
 
   it("批量删除只影响当前用户的 cipher（B11）", async () => {
@@ -410,12 +415,12 @@ describe("ciphers 移动与批量操作", () => {
 
     const res = await deleteJson(
       "/api/ciphers",
-      { ids: [a1.Id, a2.Id] },
+      { ids: [a1.id, a2.id] },
       first.token
     );
     expect(res.status).toBe(204);
     expect(listData(await readJson(await get("/api/ciphers", first.token)))).toHaveLength(0);
-    expect((await get(`/api/ciphers/${b1.Id}`, second.token)).status).toBe(200);
+    expect((await get(`/api/ciphers/${b1.id}`, second.token)).status).toBe(200);
 
     // POST/PUT /api/ciphers/delete 别名。
     const a3 = await createCipher(first.token, {
@@ -425,11 +430,11 @@ describe("ciphers 移动与批量操作", () => {
     });
     const postAlias = await postJson(
       "/api/ciphers/delete",
-      { ids: [a3.Id] },
+      { ids: [a3.id] },
       authHeader(first.token)
     );
     expect(postAlias.status).toBe(204);
-    expect((await get(`/api/ciphers/${a3.Id}`, first.token)).status).toBe(404);
+    expect((await get(`/api/ciphers/${a3.id}`, first.token)).status).toBe(404);
 
     const a4 = await createCipher(first.token, {
       type: 1,
@@ -438,11 +443,11 @@ describe("ciphers 移动与批量操作", () => {
     });
     const putAlias = await putJson(
       "/api/ciphers/delete",
-      { ids: [a4.Id] },
+      { ids: [a4.id] },
       first.token
     );
     expect(putAlias.status).toBe(204);
-    expect((await get(`/api/ciphers/${a4.Id}`, first.token)).status).toBe(404);
+    expect((await get(`/api/ciphers/${a4.id}`, first.token)).status).toBe(404);
   });
 
   it("批量操作包含他人 cipher 时返回 404 且不产生半写（B11/B12）", async () => {
@@ -462,20 +467,20 @@ describe("ciphers 移动与批量操作", () => {
 
     const move = await postJson(
       "/api/ciphers/move",
-      { ids: [own.Id, foreign.Id], folderId: null },
+      { ids: [own.id, foreign.id], folderId: null },
       authHeader(first.token)
     );
     expect(move.status).toBe(404);
 
     const remove = await postJson(
       "/api/ciphers/delete",
-      { ids: [own.Id, foreign.Id] },
+      { ids: [own.id, foreign.id] },
       authHeader(first.token)
     );
     expect(remove.status).toBe(404);
 
-    expect((await get(`/api/ciphers/${own.Id}`, first.token)).status).toBe(200);
-    expect((await get(`/api/ciphers/${foreign.Id}`, second.token)).status).toBe(200);
+    expect((await get(`/api/ciphers/${own.id}`, first.token)).status).toBe(200);
+    expect((await get(`/api/ciphers/${foreign.id}`, second.token)).status).toBe(200);
   });
 
   it("ids 超过 500 时返回 400", async () => {
@@ -506,11 +511,11 @@ describe("ciphers 越权与校验", () => {
       login: LOGIN_DATA,
     });
 
-    expect((await get(`/api/ciphers/${created.Id}`, other.token)).status).toBe(404);
+    expect((await get(`/api/ciphers/${created.id}`, other.token)).status).toBe(404);
     expect(
       (
         await putJson(
-          `/api/ciphers/${created.Id}`,
+          `/api/ciphers/${created.id}`,
           { name: "enc-stolen" },
           other.token
         )
@@ -519,7 +524,7 @@ describe("ciphers 越权与校验", () => {
     expect(
       (
         await postJson(
-          `/api/ciphers/${created.Id}`,
+          `/api/ciphers/${created.id}`,
           { name: "enc-stolen" },
           authHeader(other.token)
         )
@@ -527,7 +532,7 @@ describe("ciphers 越权与校验", () => {
     ).toBe(404);
     expect(
       (
-        await request(`/api/ciphers/${created.Id}`, {
+        await request(`/api/ciphers/${created.id}`, {
           method: "DELETE",
           headers: authHeader(other.token),
         })
@@ -536,7 +541,7 @@ describe("ciphers 越权与校验", () => {
     expect(
       (
         await postJson(
-          `/api/ciphers/${created.Id}/delete`,
+          `/api/ciphers/${created.id}/delete`,
           {},
           authHeader(other.token)
         )
@@ -544,11 +549,11 @@ describe("ciphers 越权与校验", () => {
     ).toBe(404);
     expect(
       (
-        await putJson(`/api/ciphers/${created.Id}/restore`, {}, other.token)
+        await putJson(`/api/ciphers/${created.id}/restore`, {}, other.token)
       ).status
     ).toBe(404);
 
-    expect((await get(`/api/ciphers/${created.Id}`, owner.token)).status).toBe(200);
+    expect((await get(`/api/ciphers/${created.id}`, owner.token)).status).toBe(200);
   });
 
   it("非法/缺失 type 与 name 返回 400（B13）", async () => {
@@ -557,7 +562,6 @@ describe("ciphers 越权与校验", () => {
       { name: "enc-missing-type" },
       { type: 1 },
       { type: 0, name: "enc-type-zero" },
-      { type: 6, name: "enc-type-six" },
       { type: 1, name: "" },
       { type: 1, name: 123 },
       { type: "1", name: "enc-type-string" },
@@ -586,7 +590,7 @@ describe("ciphers 越权与校验", () => {
       (
         await postJson(
           "/api/ciphers",
-          { type: 1, name: "enc-foreign-folder", folderId: otherFolder.Id },
+          { type: 1, name: "enc-foreign-folder", folderId: otherFolder.id },
           authHeader(owner.token)
         )
       ).status
@@ -600,7 +604,7 @@ describe("ciphers 越权与校验", () => {
     expect(
       (
         await putJson(
-          `/api/ciphers/${created.Id}`,
+          `/api/ciphers/${created.id}`,
           { folderId: missingFolderId },
           owner.token
         )
@@ -610,7 +614,7 @@ describe("ciphers 越权与校验", () => {
       (
         await postJson(
           "/api/ciphers/move",
-          { ids: [created.Id], folderId: missingFolderId },
+          { ids: [created.id], folderId: missingFolderId },
           authHeader(owner.token)
         )
       ).status
@@ -619,16 +623,16 @@ describe("ciphers 越权与校验", () => {
       (
         await postJson(
           "/api/ciphers/move",
-          { ids: [created.Id], folderId: otherFolder.Id },
+          { ids: [created.id], folderId: otherFolder.id },
           authHeader(owner.token)
         )
       ).status
     ).toBe(400);
 
     const stillThere = await readJson(
-      await get(`/api/ciphers/${created.Id}`, owner.token)
+      await get(`/api/ciphers/${created.id}`, owner.token)
     );
-    expect(stillThere.FolderId).toBeNull();
+    expect(stillThere.folderId).toBeNull();
   });
 
   it("非法 JSON 与非 null organizationId 返回 400", async () => {

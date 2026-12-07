@@ -9,6 +9,7 @@ export interface AccessTokenInput {
   exp: number;
   client_id?: string;
   device?: string;
+  devicetype?: string;
   sstamp?: string;
   name?: string;
   email?: string;
@@ -29,7 +30,7 @@ interface JwtHeader {
   typ: string;
 }
 
-const TOKEN_ISSUER = "cloudwarden";
+const DEFAULT_TOKEN_ISSUER = "cloudwarden|login";
 const CLOCK_SKEW_SECONDS = 5;
 
 function decodeJson<T>(segment: string): T | null {
@@ -43,12 +44,13 @@ function decodeJson<T>(segment: string): T | null {
 /** 签发 HS256 access token。 */
 export async function signAccessToken(
   claims: AccessTokenInput,
-  secret: string
+  secret: string,
+  issuer: string = DEFAULT_TOKEN_ISSUER
 ): Promise<string> {
   const header: JwtHeader = { alg: "HS256", typ: "JWT" };
   const payload: AccessTokenClaims = {
     ...claims,
-    iss: TOKEN_ISSUER,
+    iss: issuer,
     jti: typeof claims.jti === "string" ? claims.jti : crypto.randomUUID(),
   };
   const encodedHeader = utf8ToBase64Url(JSON.stringify(header));

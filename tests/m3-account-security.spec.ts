@@ -52,7 +52,7 @@ describe("POST /api/accounts/verify-password", () => {
       bearer(tokens.access_token)
     );
     expect(wrong.status).toBe(400);
-    await expect(wrong.json()).resolves.toEqual({ error: "Invalid password" });
+    await expect(wrong.json()).resolves.toMatchObject({ message: "Invalid password" });
 
     const unauthenticated = await postJson("/api/accounts/verify-password", {
       masterPasswordHash: clientHash,
@@ -167,8 +167,8 @@ describe("POST /api/accounts/kdf", () => {
 
     const prelogin = await postJson("/identity/accounts/prelogin", { email });
     await expect(prelogin.json()).resolves.toMatchObject({
-      Kdf: 0,
-      KdfIterations: 123_456,
+      kdf: 0,
+      kdfIterations: 123_456,
     });
 
     expect((await get("/api/accounts/profile", tokens.access_token)).status).toBe(401);
@@ -201,10 +201,10 @@ describe("POST /api/accounts/kdf", () => {
 
     const prelogin = await postJson("/identity/accounts/prelogin", { email });
     await expect(prelogin.json()).resolves.toMatchObject({
-      Kdf: 1,
-      KdfIterations: 3,
-      KdfMemory: 65_536,
-      KdfParallelism: 4,
+      kdf: 1,
+      kdfIterations: 3,
+      kdfMemory: 65_536,
+      kdfParallelism: 4,
     });
   });
 
@@ -246,7 +246,11 @@ describe("POST /api/accounts/kdf", () => {
 describe("POST /api/accounts/keys", () => {
   it("更新 encrypted private/public key 并在 profile 中返回新值", async () => {
     const email = uniqueEmail("keys");
-    const { user, clientHash } = await createTestUser({ email });
+    const { user, clientHash } = await createTestUser({
+      email,
+      privateKey: null,
+      publicKey: null,
+    });
     const tokens = await signIn(email, clientHash);
 
     const res = await postJson(
@@ -255,10 +259,10 @@ describe("POST /api/accounts/keys", () => {
       bearer(tokens.access_token)
     );
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({});
+    await expect(res.json()).resolves.toMatchObject({ object: "keys" });
 
     const profile = await get("/api/accounts/profile", tokens.access_token);
-    await expect(profile.json()).resolves.toMatchObject({ PrivateKey: "new-private-key" });
+    await expect(profile.json()).resolves.toMatchObject({ privateKey: "new-private-key" });
 
     const row = await userRow(user.uuid);
     expect(row?.private_key).toBe("new-private-key");
@@ -267,7 +271,11 @@ describe("POST /api/accounts/keys", () => {
 
   it("兼容 accountKeys 新结构，并拒绝空请求", async () => {
     const email = uniqueEmail("keys-account");
-    const { clientHash } = await createTestUser({ email });
+    const { clientHash } = await createTestUser({
+      email,
+      privateKey: null,
+      publicKey: null,
+    });
     const tokens = await signIn(email, clientHash);
     const auth = bearer(tokens.access_token);
 
@@ -284,7 +292,7 @@ describe("POST /api/accounts/keys", () => {
     expect(res.status).toBe(200);
 
     const profile = await get("/api/accounts/profile", tokens.access_token);
-    await expect(profile.json()).resolves.toMatchObject({ PrivateKey: "account-private" });
+    await expect(profile.json()).resolves.toMatchObject({ privateKey: "account-private" });
 
     const row = await env.DB.prepare("SELECT public_key FROM users WHERE email = ?")
       .bind(email)
