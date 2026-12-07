@@ -253,3 +253,11 @@ CREATE TABLE sends (
 5. **紧急访问**（依赖邮件与安全评审；可单独延后）。
 
 若 P3 预算不足，优先交付附件 + Sends；通知/Auth Requests/紧急访问可拆到后续，不改变 P0–P2 的完成定义。
+
+## 10. 实现记录（2026-12-08）
+
+- 附件：R2 元数据/上传/下载/删除、cipher/list/sync 批量附件、配额/越权测试通过；实现说明见 [P3-files-implementation.md](P3-files-implementation.md)。
+- Sends：文本/文件、密码、过期、最大访问次数、匿名访问、R2 清理完成；未实现邮件 OTP 与定时 purge。
+- Auth Requests / Emergency Access：端点与状态机完成，审批增加 masterPasswordHash 校验（比 Vaultwarden 更严格）；邮件未配置时邀请端点明确报错；说明见 [P3-auth-emergency.md](P3-auth-emergency.md)。
+- 通知：`/notifications/hub` 与 `/notifications/anonymous-hub` 返回 501，客户端回退到 sync；未引入 Durable Object/WebSocket。
+- 待后续：R2 orphan 扫描、Send 邮件 OTP、通知 DO 评估、紧急访问附件下载。

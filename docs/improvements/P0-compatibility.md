@@ -160,3 +160,9 @@ CREATE TABLE user_signature_key_pairs (
 | 字段大小写误判 | 客户端解析失败 | 以 Vaultwarden 源码为准；禁止“首字母容错”依赖 |
 | 日期格式变化 | 客户端排序/比较异常 | 统一 formatter；测试正则校验 |
 | 错误结构变化 | 客户端错误处理失败 | 逐端点契约测试，尤其 refresh/2FA/404 |
+
+## 10. 实现记录（2026-12-08）
+
+- 已完成：API 硬切换、完整 ErrorModel/6 位微秒日期、v2 accountKeys/keys 端点、config/profile/sync/cipher/device 契约、契约测试。
+- 已验证：`pnpm test` 177 用例（含 P0 契约测试）、CLI 2025.10.0 E2E、TOTP 2FA E2E。
+- 未验证：Desktop/Extension/Mobile（无 GUI/HTTPS 环境）；部署到 Cloudflare（无账号凭据）。

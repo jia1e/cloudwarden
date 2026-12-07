@@ -36,10 +36,10 @@
 | M2 Vault 核心 | ✅ 完成 | [requirements/M2-vault.md](requirements/M2-vault.md) |
 | M3 账户安全与 2FA | ✅ 完成 | [requirements/M3-account-security-2fa.md](requirements/M3-account-security-2fa.md) |
 | M4 加固与发布 | ✅ 开发完成（部署待凭据） | [requirements/M4-hardening-release.md](requirements/M4-hardening-release.md) |
-| P0 泛客户端兼容 | 📝 草案待审核 | [improvements/P0-compatibility.md](improvements/P0-compatibility.md) |
-| P1 生产安全与运维 | 📝 草案待审核 | [improvements/P1-production-security.md](improvements/P1-production-security.md) |
-| P2 个人 Vault 体验 | 📝 草案待审核 | [improvements/P2-personal-vault.md](improvements/P2-personal-vault.md) |
-| P3 文件与轻协作 | 📝 草案待审核 | [improvements/P3-files-collaboration.md](improvements/P3-files-collaboration.md) |
+| P0 泛客户端兼容 | ✅ 代码完成（Desktop/移动端矩阵待环境） | [improvements/P0-compatibility.md](improvements/P0-compatibility.md) |
+| P1 生产安全与运维 | ✅ 代码/脚本完成（远端部署待凭据） | [improvements/P1-production-security.md](improvements/P1-production-security.md) |
+| P2 个人 Vault 体验 | ✅ 完成（邮件供应商为条件项） | [improvements/P2-personal-vault.md](improvements/P2-personal-vault.md) |
+| P3 文件与轻协作 | ✅ 完成（通知降级；Send 邮件 OTP 未实现） | [improvements/P3-files-collaboration.md](improvements/P3-files-collaboration.md) |
 
 ## 写作规范
 
@@ -48,4 +48,4 @@
 - 验收标准必须可执行/可观察，禁止“实现登录功能”这类模糊描述。
 - 重要技术取舍必须写 ADR，包含备选方案与代价。
 - 官方 Bitwarden 客户端行为以 `docs/testing/e2e-bitwarden-cli.md` 记录的实测版本为准。
-- `improvements/` 下的 P0–P3 为**待审核草案**，审核通过前不改代码；P0 的 API 硬切换完成后，`architecture/protocol.md` 与 M1–M4 的响应断言需同步重写。
+- `improvements/` 下的 P0–P3 已实现；P0 的 API 硬切换已同步 `architecture/protocol.md` 与 M1–M4 断言。环境受限项（真实桌面/移动端、远端部署、邮件供应商、WebSocket/DO）在对应文档中记录。

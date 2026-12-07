@@ -221,3 +221,10 @@ P2 只做：
 | 导入超时/超限 | 限制条目数、事务、分批；D1 批量写入 |
 | 2FA remember token 泄露 | 短有效期、设备绑定、关闭 2FA 即清除 |
 | push 外部依赖 | 明确不做真实推送，只存 token |
+
+## 11. 实现记录（2026-12-08）
+
+- 已完成：密码/KDF 嵌套请求、头像、API key、账户删除、cipher 归档/partial/import/bulk restore/purge、域名写入、2FA remember。
+- 邮件供应商未接入：邮箱验证/邮箱变更/删号恢复/邮箱 2FA 端点返回明确错误；`MAIL_ENABLED` 默认关闭。
+- 设备推送只存储/清理 push token，不接 Bitwarden 推送中继。
+- 邮件模板、发送队列、退信处理留待供应商确定后实现。

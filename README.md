@@ -2,10 +2,10 @@
 
 Cloudflare Workers + D1 + Hono 实现的 Bitwarden 兼容服务端。
 
-> **当前状态：M1–M3 完成，M4 开发完成（部署待 Cloudflare 凭据）**
-> 已实现注册、登录/刷新、设备、profile、Vault 同步/文件夹/密码条目 CRUD、修改密码/KDF、TOTP 2FA、限流与加固。
-> 130 个自动化测试通过；官方 Bitwarden CLI 2025.10.0 的登录、sync、创建/编辑/删除、2FA 登录均通过实测。
-> 组织/集合、附件、Sends、SSO 等 M5 功能未实现；详见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+> **当前状态：M1–M4 + P0–P3 已实现（远端部署待 Cloudflare 凭据）**
+> 已实现注册/登录/刷新、设备、profile、Vault 同步/文件夹/密码条目 CRUD、v2 accountKeys、修改密码/KDF、TOTP 2FA、限流、附件、Sends、Auth Requests、紧急访问。
+> 177 个自动化测试通过；官方 Bitwarden CLI 2025.10.0 的登录、sync、CRUD、2FA 登录均通过实测。
+> 通知端点当前明确 501 降级；邮件供应商未接入，邮箱验证/邮箱 2FA 为禁用态；组织/集合/SSO 留待 P4。详见 [docs/improvements/README.md](docs/improvements/README.md)。
 
 ## 技术栈
 
@@ -54,6 +54,11 @@ curl -X POST http://127.0.0.1:8787/identity/accounts/prelogin \
 | `pnpm deploy` | 部署到 Cloudflare（部署前见下文） |
 | `pnpm db:migrate:remote` | 对远端 D1 应用 migration |
 | `pnpm e2e` | 对本地 Worker 运行官方 CLI 端到端测试 |
+| `pnpm e2e:2fa` | TOTP 2FA CLI E2E |
+| `pnpm release:preflight` | 部署前检查（登录/D1/secrets/测试） |
+| `pnpm release:backup` | D1 导出备份 |
+| `pnpm release:deploy` | 迁移 + 部署 + 冒烟 |
+| `pnpm release:rollback <id>` | 回滚 Worker 部署 |
 
 ## 目录结构
 
@@ -183,7 +188,7 @@ pnpm e2e:2fa    # 启用 TOTP + CLI 2FA 登录 + 恢复码清理
 ## 文档
 
 - [文档索引](docs/README.md)
-- [P0–P3 改进计划（草案待审）](docs/improvements/README.md)
+- [P0–P3 改进计划与实现记录](docs/improvements/README.md)
 - [实现路线图](docs/ROADMAP.md)
 - [协议契约](docs/architecture/protocol.md)
 - [架构总览](docs/architecture/overview.md)

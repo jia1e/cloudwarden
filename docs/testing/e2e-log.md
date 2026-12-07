@@ -83,3 +83,40 @@ _待补充：TOTP 启用、CLI `--method 0` 登录、恢复码、限流。_
 - 覆盖率：语句 90.46%、分支 76.49%、函数 96.6%、行 90.64%。
 - 桌面端/扩展/移动端：当前环境无 GUI/HTTPS 域名，未验证；步骤见 `compatibility-matrix.md`。
 - 部署：未执行（Wrangler 未登录 Cloudflare）；部署手册与清单已就绪，本地等价冒烟通过。
+
+## 2026-12-08 P0–P3（API 对齐、安全、账号与文件协作）
+
+- 服务端：main `249a173`（P0 `e29c910`、P1/P2 `cc18f9f`、P3 files `ebafce1`、P3 auth `d83cf3d`）
+- 客户端：Bitwarden CLI 2025.10.0（本地 Worker + D1 + Miniflare R2）
+
+| 用例 | 结果 |
+| --- | --- |
+| `pnpm typecheck` | ✅ 0 错误 |
+| `pnpm test` | ✅ 23 个测试文件 / 177 用例 |
+| `pnpm build` | ✅ 构建成功 |
+| `pnpm e2e` | ✅ 登录 → sync → folders/ciphers CRUD → 登出 |
+| `pnpm e2e:2fa` | ✅ TOTP 启用 → 挑战 → CLI `--method 0` → 关闭 |
+| P0 契约 | ✅ `tests/p0-contract.spec.ts`：v2 accountKeys、lowercase/cipherDetails、ErrorModel、config 全集 |
+| P1 安全 | ✅ 注册/CORS/限流配置与 JWT/pepper 轮换测试 |
+| P2 | ✅ 嵌套 password/KDF、头像/API key/删号、归档/partial/import/restore/purge、2FA remember |
+| P3 | ✅ 附件（R2）、Sends、Auth Requests、紧急访问；通知端点 501 降级 |
+
+### 关键变更
+
+- P0 将 API 从自定义 PascalCase 硬切换为 Vaultwarden lowercase/camelCase；`cipherDetails`、完整 ErrorModel、6 位微秒日期、v2 `AccountKeys/userDecryption` 已生效。
+- P0 路由规范化：新增 `/api/accounts/prelogin`，删除根 `/accounts/register` 别名；注册走 `/api/accounts/register` 与 `/identity/accounts/register`。
+- P3 附件/文件使用 R2；本地 Miniflare 模拟，生产需 `wrangler r2 bucket create cloudwarden-attachments`。
+- 2FA E2E 增加 CLI state 写入重试（最多 3 次，使用下一 TOTP 时间步）。
+
+### 覆盖率
+
+- 语句 **85.7%**、分支 **73.63%**、函数 **93.02%**、行 **85.71%**。
+- 较 M4 下降的主要原因是 P3 新增了附件/Sends/紧急访问的大量边界分支；核心 M1–M3 仍保持高覆盖。
+
+### 环境受限项
+
+- Desktop / Browser Extension / Mobile：无 GUI/HTTPS 环境，未实测；CLI 与契约测试通过。
+- 远端 D1/R2/Worker 部署、备份恢复与回滚：无 Cloudflare 登录凭据，未执行；脚本与文档已就绪。
+- 邮件供应商未接入：邮箱验证/邮箱 2FA/邮箱变更/删号恢复为禁用态；Send 邮件 OTP 未实现。
+- 通知：未引入 Durable Object/WebSocket，`/notifications/*` 明确 501，客户端回退 sync。
+- 依赖审计：当前 npm 镜像无 audit endpoint，未执行。

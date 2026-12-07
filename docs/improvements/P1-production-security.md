@@ -210,3 +210,9 @@ wrangler login
 | CORS 白名单漏配导致 Web 客户端失败 | 默认 `*`；部署文档给出常见 Origin 配置 |
 | Pepper 轮换期间登录失败 | 双 pepper 校验 + 渐进重写；先在 staging 演练 |
 | 回滚后 schema 不兼容 | 只增不改；回滚前确认 migration 兼容性 |
+
+## 12. 实现记录（2026-12-08）
+
+- 已完成：注册开关/域名白名单、CORS 白名单、可信 IP、限流配置、JWT/pepper 双密钥轮换、request id/结构化日志、release preflight/deploy/backup/rollback 脚本。
+- 测试：P1 配置与轮换测试通过；`pnpm test` 177 用例。
+- 未执行：真实远端迁移、部署、备份恢复与回滚演练（需 `wrangler login`）；依赖审计需官方 registry。

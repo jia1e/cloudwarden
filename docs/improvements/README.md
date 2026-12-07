@@ -1,6 +1,6 @@
 # Cloudwarden 改进计划：P0–P3 设计文档
 
-- 状态：**草案 v0.1，待审核；审核通过前不进入编码**
+- 状态：**v0.2 已实现（P0–P3）；环境受限项见各阶段文档**
 - 日期：2026-12-07
 - 对照基线：Vaultwarden `~/GitHub/dani-garcia/vaultwarden`（当前 `388b74e`）
 - 当前实现：Cloudwarden `main`（M1–M4 已完成，CLI 2025.10.0 已验证）
@@ -112,7 +112,15 @@ P3（文件与轻协作）
 - [ ] 同意 P3 先做附件与 Sends，再做通知/Auth Requests/紧急访问。
 - [ ] 同意组织/集合、SSO、WebAuthn、管理后台留到 P4，不纳入本轮。
 
-## 6. 变更控制
+## 6. 实现状态（2026-12-08）
+
+- P0：API 硬切换、v2 密钥、契约测试完成；CLI E2E 通过。Desktop/Extension/Mobile 因无 GUI/HTTPS 环境未实测。
+- P1：注册开关、CORS/IP/限流、secret 轮换、部署/备份/回滚脚本、request id 完成；远端部署未执行（无 Cloudflare 凭据）。
+- P2：账号生命周期、密码/KDF 嵌套请求、cipher 扩展、2FA remember、域名写入完成；邮件供应商未接入，邮箱验证/邮箱 2FA 为禁用态。
+- P3：附件、Sends、Auth Requests、紧急访问完成；通知端点明确返回 501 降级；Send 邮件 OTP、附件 orphan 扫描为后续项。
+- 测试：见 `docs/testing/e2e-log.md` 与最终提交记录。
+
+## 7. 变更控制
 
 - 审核通过后，编码阶段若需偏离本文档，必须：
   1. 新增 ADR 或在对应文档记录“决策/理由/代价”；
@@ -121,7 +129,7 @@ P3（文件与轻协作）
 - 未经确认，不得新增 Vaultwarden 之外的响应字段，也不得恢复双写字段。
 - P0 切换完成后，`docs/architecture/protocol.md` 与现有 M1–M4 测试需要同步重写；旧字段只保留在历史文档中，不再作为契约。
 
-## 7. 当前不做
+## 8. 当前不做
 
 - 不追求与 Vaultwarden 数据库/备份直接兼容（密码存储、JWT、schema 均不同）。
 - 不把服务端 PBKDF2/Argon2 加回登录路径（违反免费版 CPU 约束）。
