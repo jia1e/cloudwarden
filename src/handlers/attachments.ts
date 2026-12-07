@@ -56,7 +56,7 @@ function originOf(c: Context<AppEnv>): string {
 function requireBucket(c: Context<AppEnv>): R2Bucket {
   const bucket = c.env.ATTACHMENTS;
   if (!bucket) {
-    throw new Error("附件存储未配置（缺少 ATTACHMENTS R2 绑定）");
+    throw new ApiError(503, "附件存储未配置（缺少 ATTACHMENTS R2 绑定）");
   }
   return bucket;
 }
