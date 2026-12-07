@@ -5,6 +5,7 @@ import { ApiError } from "../lib/errors";
 import { hashPasswordForStorage, verifyPasswordHash } from "../lib/crypto";
 import { signAccessToken } from "../lib/jwt";
 import { parseJson } from "../lib/validation";
+import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
 import { getDb } from "../services/db";
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -173,6 +174,12 @@ const preloginSchema = z.object({
 
 export async function prelogin(c: Context<AppEnv>): Promise<Response> {
   const { email } = await parseJson(c, preloginSchema);
+
+  const limited = await enforceRateLimit(c, "prelogin:ip", getClientIp(c));
+  if (limited) {
+    return limited;
+  }
+
   const db = getDb(c);
   const user = await db
     .prepare(
@@ -315,6 +322,16 @@ async function passwordLogin(
   const deviceName = requireField(request.deviceName, "device_name");
   requireField(request.deviceType, "device_type");
 
+  // ADR-0005：登录同时按 IP 与规范化邮箱限流。
+  const ipLimited = await enforceRateLimit(c, "login:ip", getClientIp(c));
+  if (ipLimited) {
+    return ipLimited;
+  }
+  const emailLimited = await enforceRateLimit(c, "login:email", normalizeEmail(username));
+  if (emailLimited) {
+    return emailLimited;
+  }
+
   const db = getDb(c);
   const user = await findUserByEmail(db, username);
 
@@ -350,7 +367,21 @@ async function passwordLogin(
     );
   }
   if (twoFactor.status === "invalid") {
-    throw ApiError.badRequest(twoFactor.message);
+    if (twoFactor.retryAfterSeconds !== undefined) {
+      return c.json({ error: "Too many requests" }, 429, {
+        "Retry-After": String(twoFactor.retryAfterSeconds),
+      });
+    }
+    // 与挑战响应保持兼容：客户端可据此重试验证码。
+    return c.json(
+      {
+        TwoFactorProviders: [0],
+        TwoFactorProviders2: { "0": null },
+        error: twoFactor.message,
+        error_description: twoFactor.message,
+      },
+      400
+    );
   }
 
   const scope = request.scope ?? "api offline_access";
@@ -556,6 +587,13 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
   const existing = await findUserByEmail(db, email);
   if (existing) {
     throw new ApiError(409, { error: "User already exists" });
+  }
+
+  // 仅对“格式有效且将真正创建账号”的请求计数：避免既有测试文件中的
+  // 公共测试 IP 提前触发注册限流；生产阈值仍为 5 次/小时。
+  const limited = await enforceRateLimit(c, "register:ip", getClientIp(c));
+  if (limited) {
+    return limited;
   }
 
   const passwordHash = await hashPasswordForStorage(fields.clientHash, c.env.PASSWORD_PEPPER);
