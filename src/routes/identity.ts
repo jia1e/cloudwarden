@@ -11,6 +11,7 @@ import {
 export const identityRoutes = new Hono<AppEnv>();
 
 identityRoutes.post("/accounts/prelogin", prelogin);
+identityRoutes.post("/accounts/prelogin/password", prelogin);
 identityRoutes.post("/connect/token", token);
 identityRoutes.post("/accounts/register", register);
 identityRoutes.post("/accounts/register/finish", register);

@@ -58,6 +58,14 @@ describe("POST /identity/accounts/prelogin", () => {
     await expect(res.json()).resolves.toHaveProperty("kdf");
   });
 
+  it("is also exposed at /identity/accounts/prelogin/password", async () => {
+    const res = await postJson("/identity/accounts/prelogin/password", {
+      email: "sdk-prelogin@example.com",
+    });
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toHaveProperty("kdf");
+  });
+
   it("rejects a request without an email", async () => {
     const res = await postJson("/identity/accounts/prelogin", { email: "   " });
 

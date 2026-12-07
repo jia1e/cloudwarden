@@ -560,6 +560,8 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
   const authentication = asObject(body.masterPasswordAuthentication);
   const unlock = asObject(body.masterPasswordUnlock);
   const accountKeys = asObject(body.accountKeys);
+  const asymmetricKeys =
+    asObject(body.keys) ?? asObject(body.userAsymmetricKeys) ?? asObject(body.user_asymmetric_keys);
   const nestedKdf =
     asObject(body.kdf) ??
     (authentication ? asObject(authentication.kdf) : null) ??
@@ -588,16 +590,20 @@ function extractRegisterFields(body: Record<string, unknown>): RegisterFields {
         )
       : undefined);
   const key =
-    pickString(body, "key") ??
+    pickString(body, "key", "userSymmetricKey", "user_symmetric_key") ??
     (unlock ? pickString(unlock, "key", "masterKeyWrappedUserKey") : undefined);
   const privateKey =
+    (asymmetricKeys
+      ? pickString(asymmetricKeys, "encryptedPrivateKey", "encrypted_private_key", "privateKey")
+      : undefined) ??
     (keyPair ? pickString(keyPair, "wrappedPrivateKey") : undefined) ??
-    pickString(body, "privateKey", "private_key") ??
+    pickString(body, "privateKey", "private_key", "encryptedPrivateKey") ??
     (accountKeys
       ? pickString(accountKeys, "userKeyEncryptedAccountPrivateKey", "encryptedPrivateKey")
       : undefined) ??
     null;
   const publicKey =
+    (asymmetricKeys ? pickString(asymmetricKeys, "publicKey", "public_key") : undefined) ??
     (keyPair ? pickString(keyPair, "publicKey") : undefined) ??
     pickString(body, "publicKey", "public_key") ??
     (accountKeys ? pickString(accountKeys, "accountPublicKey", "publicKey") : undefined) ??
