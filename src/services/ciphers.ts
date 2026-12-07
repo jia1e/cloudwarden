@@ -1,0 +1,562 @@
+import { ApiError } from "../lib/errors";
+
+/** `ciphers` 表行；folder 通过 `folders_ciphers` 关联。 */
+export interface CipherRow {
+  uuid: string;
+  user_uuid: string;
+  type: number;
+  name: string;
+  notes: string | null;
+  fields: string | null;
+  data: string;
+  favorite: number;
+  reprompt: number;
+  key: string | null;
+  password_history: string | null;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+  folder_uuid: string | null;
+}
+
+export type CipherTypeKey = "login" | "secureNote" | "card" | "identity" | "sshKey";
+
+/** 请求中的类型对象；原样存储，不做加密内容解析。 */
+export interface CipherDataInput {
+  login?: Record<string, unknown> | null;
+  card?: Record<string, unknown> | null;
+  identity?: Record<string, unknown> | null;
+  secureNote?: Record<string, unknown> | null;
+  sshKey?: Record<string, unknown> | null;
+}
+
+/** 创建 cipher 时写入的完整字段。 */
+export interface CipherCreateValues {
+  type: number;
+  name: string;
+  notes: string | null;
+  favorite: number;
+  reprompt: number;
+  key: string | null;
+  data: string;
+  fields: string;
+  passwordHistory: string;
+  folderId: string | null;
+}
+
+/** 更新 cipher 时的完整字段；folderChanged 决定是否重写关联表。 */
+export interface CipherUpdateValues extends Omit<CipherCreateValues, "folderId"> {
+  folderId: string | null;
+  folderChanged: boolean;
+}
+
+export interface ExistingCipherRef {
+  uuid: string;
+  updated_at: string;
+}
+
+const CIPHER_COLUMNS = `c.uuid, c.user_uuid, c.type, c.name, c.notes, c.fields, c.data,
+  c.favorite, c.reprompt, c.key, c.password_history, c.deleted_at,
+  c.created_at, c.updated_at, fc.folder_uuid`;
+
+const CIPHER_SELECT = `SELECT ${CIPHER_COLUMNS}
+  FROM ciphers c
+  LEFT JOIN folders_ciphers fc ON fc.cipher_uuid = c.uuid`;
+
+/** 单条查询的 ids 分块大小：加上 user_uuid 后不超过 D1 的绑定参数上限。 */
+const ID_CHUNK_SIZE = 50;
+/** 多行 INSERT 每行两个参数，分块更小。 */
+const INSERT_CHUNK_SIZE = 40;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const groups: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    groups.push(items.slice(index, index + size));
+  }
+  return groups;
+}
+
+function placeholders(count: number): string {
+  return Array.from({ length: count }, () => "?").join(", ");
+}
+
+function nextTimestamp(previous: string | null): string {
+  const previousMs = previous === null ? Number.NaN : Date.parse(previous);
+  const now = Date.now();
+  const nextMs = Number.isNaN(previousMs) ? now : Math.max(now, previousMs + 1);
+  return new Date(nextMs).toISOString();
+}
+
+/** 取一批 cipher 中最新的 updated_at，并生成严格递增的新时间戳。 */
+function nextBatchTimestamp(refs: ExistingCipherRef[]): string {
+  let latest: string | null = null;
+  for (const ref of refs) {
+    if (latest === null || Date.parse(ref.updated_at) > Date.parse(latest)) {
+      latest = ref.updated_at;
+    }
+  }
+  return nextTimestamp(latest);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseJsonObject(text: string | null): Record<string, unknown> {
+  if (!text) {
+    return {};
+  }
+  try {
+    const value: unknown = JSON.parse(text);
+    return isRecord(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function parseJsonArray(text: string | null): unknown[] {
+  if (!text) {
+    return [];
+  }
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+
+/** cipher type 与 data JSON 键的对应关系（1=Login … 5=SSH key）。 */
+export function cipherTypeKey(type: number): CipherTypeKey | null {
+  switch (type) {
+    case 1:
+      return "login";
+    case 2:
+      return "secureNote";
+    case 3:
+      return "card";
+    case 4:
+      return "identity";
+    case 5:
+      return "sshKey";
+    default:
+      return null;
+  }
+}
+
+/**
+ * 将请求中的类型对象序列化为 `data` JSON。
+ *
+ * 只保存与当前 type 匹配的键，避免不同 cipher 类型的载荷互相串入。
+ */
+export function serializeCipherData(input: CipherDataInput, type: number): string {
+  const field = cipherTypeKey(type);
+  if (field === null) {
+    return "{}";
+  }
+  const value = input[field];
+  if (value === undefined || value === null) {
+    return "{}";
+  }
+  return JSON.stringify({ [field]: value });
+}
+
+/** 请求是否显式携带了任一类型对象（用于区分“清空”与“未提供”）。 */
+export function hasCipherTypeObject(input: CipherDataInput): boolean {
+  return (
+    input.login !== undefined ||
+    input.card !== undefined ||
+    input.identity !== undefined ||
+    input.secureNote !== undefined ||
+    input.sshKey !== undefined
+  );
+}
+
+/** cipher 响应（protocol.md 6.2）。 */
+export function toCipherJson(row: CipherRow): Record<string, unknown> {
+  const data = parseJsonObject(row.data);
+  const field = cipherTypeKey(row.type);
+
+  return {
+    Id: row.uuid,
+    OrganizationId: null,
+    FolderId: row.folder_uuid,
+    Type: row.type,
+    Name: row.name,
+    Notes: row.notes,
+    Favorite: row.favorite === 1,
+    Reprompt: row.reprompt,
+    Login: field === "login" ? (data.login ?? null) : null,
+    Card: field === "card" ? (data.card ?? null) : null,
+    Identity: field === "identity" ? (data.identity ?? null) : null,
+    SecureNote: field === "secureNote" ? (data.secureNote ?? null) : null,
+    SshKey: field === "sshKey" ? (data.sshKey ?? null) : null,
+    Fields: parseJsonArray(row.fields),
+    PasswordHistory: parseJsonArray(row.password_history),
+    Attachments: null,
+    RevisionDate: row.updated_at,
+    CreationDate: row.created_at,
+    DeletedDate: row.deleted_at,
+    Object: "cipher",
+    Edit: true,
+    ViewPassword: true,
+    Key: row.key,
+  };
+}
+
+/**
+ * 同一条 cipher 在 JOIN 后可能因多个 folder 映射出现多行；
+ * MVP 只保留一个（优先已映射的 folder）。
+ */
+function dedupeRows(rows: CipherRow[]): CipherRow[] {
+  const byId = new Map<string, CipherRow>();
+  for (const row of rows) {
+    const existing = byId.get(row.uuid);
+    if (!existing) {
+      byId.set(row.uuid, row);
+      continue;
+    }
+    if (existing.folder_uuid === null && row.folder_uuid !== null) {
+      byId.set(row.uuid, row);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+/** 一次 LEFT JOIN 查询当前用户全部未删除 cipher（含 folder 映射）。 */
+export async function listCipherRows(
+  db: D1Database,
+  userUuid: string
+): Promise<CipherRow[]> {
+  const { results } = await db
+    .prepare(
+      `${CIPHER_SELECT}
+       WHERE c.user_uuid = ? AND c.deleted_at IS NULL
+       ORDER BY c.updated_at DESC, c.uuid ASC`
+    )
+    .bind(userUuid)
+    .all<CipherRow>();
+  return dedupeRows(results);
+}
+
+export async function findCipherRow(
+  db: D1Database,
+  userUuid: string,
+  uuid: string,
+  includeDeleted = false
+): Promise<CipherRow | null> {
+  const deletedFilter = includeDeleted ? "" : " AND c.deleted_at IS NULL";
+  return await db
+    .prepare(`${CIPHER_SELECT} WHERE c.uuid = ? AND c.user_uuid = ?${deletedFilter}`)
+    .bind(uuid, userUuid)
+    .first<CipherRow>();
+}
+
+function folderCipherStatement(
+  db: D1Database,
+  cipherUuid: string,
+  folderUuid: string
+): D1PreparedStatement {
+  return db
+    .prepare("INSERT INTO folders_ciphers (cipher_uuid, folder_uuid) VALUES (?, ?)")
+    .bind(cipherUuid, folderUuid);
+}
+
+export async function insertCipherRow(
+  db: D1Database,
+  userUuid: string,
+  values: CipherCreateValues
+): Promise<CipherRow> {
+  const uuid = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO ciphers (
+          uuid, user_uuid, type, name, notes, fields, data,
+          favorite, reprompt, key, password_history, deleted_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`
+      )
+      .bind(
+        uuid,
+        userUuid,
+        values.type,
+        values.name,
+        values.notes,
+        values.fields,
+        values.data,
+        values.favorite,
+        values.reprompt,
+        values.key,
+        values.passwordHistory,
+        now,
+        now
+      ),
+  ];
+
+  if (values.folderId !== null) {
+    statements.push(folderCipherStatement(db, uuid, values.folderId));
+  }
+  await db.batch(statements);
+
+  return {
+    uuid,
+    user_uuid: userUuid,
+    type: values.type,
+    name: values.name,
+    notes: values.notes,
+    fields: values.fields,
+    data: values.data,
+    favorite: values.favorite,
+    reprompt: values.reprompt,
+    key: values.key,
+    password_history: values.passwordHistory,
+    deleted_at: null,
+    created_at: now,
+    updated_at: now,
+    folder_uuid: values.folderId,
+  };
+}
+
+/** 更新 cipher 行与（可选）folder 映射；调用方需先确认归属与 folder 合法性。 */
+export async function updateCipherRow(
+  db: D1Database,
+  userUuid: string,
+  existing: CipherRow,
+  values: CipherUpdateValues
+): Promise<CipherRow> {
+  const updatedAt = nextTimestamp(existing.updated_at);
+
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `UPDATE ciphers
+            SET type = ?, name = ?, notes = ?, fields = ?, data = ?,
+                favorite = ?, reprompt = ?, key = ?, password_history = ?,
+                updated_at = ?
+          WHERE uuid = ? AND user_uuid = ?`
+      )
+      .bind(
+        values.type,
+        values.name,
+        values.notes,
+        values.fields,
+        values.data,
+        values.favorite,
+        values.reprompt,
+        values.key,
+        values.passwordHistory,
+        updatedAt,
+        existing.uuid,
+        userUuid
+      ),
+  ];
+
+  if (values.folderChanged) {
+    statements.push(
+      db.prepare("DELETE FROM folders_ciphers WHERE cipher_uuid = ?").bind(existing.uuid)
+    );
+    if (values.folderId !== null) {
+      statements.push(folderCipherStatement(db, existing.uuid, values.folderId));
+    }
+  }
+  await db.batch(statements);
+
+  return {
+    ...existing,
+    type: values.type,
+    name: values.name,
+    notes: values.notes,
+    fields: values.fields,
+    data: values.data,
+    favorite: values.favorite,
+    reprompt: values.reprompt,
+    key: values.key,
+    password_history: values.passwordHistory,
+    updated_at: updatedAt,
+    folder_uuid: values.folderChanged ? values.folderId : existing.folder_uuid,
+  };
+}
+
+/** 软删除：只写 deleted_at/updated_at；已删除条目原样返回（幂等）。 */
+export async function softDeleteCipherRow(
+  db: D1Database,
+  userUuid: string,
+  existing: CipherRow
+): Promise<CipherRow> {
+  if (existing.deleted_at !== null) {
+    return existing;
+  }
+
+  const now = nextTimestamp(existing.updated_at);
+  const result = await db
+    .prepare(
+      "UPDATE ciphers SET deleted_at = ?, updated_at = ? WHERE uuid = ? AND user_uuid = ?"
+    )
+    .bind(now, now, existing.uuid, userUuid)
+    .run();
+
+  if (result.meta.changes === 0) {
+    throw ApiError.notFound();
+  }
+
+  return { ...existing, deleted_at: now, updated_at: now };
+}
+
+/** 恢复：清空 deleted_at；未删除条目原样返回（幂等）。 */
+export async function restoreCipherRow(
+  db: D1Database,
+  userUuid: string,
+  existing: CipherRow
+): Promise<CipherRow> {
+  if (existing.deleted_at === null) {
+    return existing;
+  }
+
+  const now = nextTimestamp(existing.updated_at);
+  const result = await db
+    .prepare(
+      "UPDATE ciphers SET deleted_at = NULL, updated_at = ? WHERE uuid = ? AND user_uuid = ?"
+    )
+    .bind(now, existing.uuid, userUuid)
+    .run();
+
+  if (result.meta.changes === 0) {
+    throw ApiError.notFound();
+  }
+
+  return { ...existing, deleted_at: null, updated_at: now };
+}
+
+/** 永久删除：清理 folders_ciphers 后删除 cipher。 */
+export async function deleteCipherRow(
+  db: D1Database,
+  userUuid: string,
+  cipherUuid: string
+): Promise<void> {
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM folders_ciphers
+          WHERE cipher_uuid = ?
+            AND EXISTS (SELECT 1 FROM ciphers WHERE uuid = ? AND user_uuid = ?)`
+      )
+      .bind(cipherUuid, cipherUuid, userUuid),
+    db
+      .prepare("DELETE FROM ciphers WHERE uuid = ? AND user_uuid = ?")
+      .bind(cipherUuid, userUuid),
+  ]);
+}
+
+/**
+ * 批量校验归属并返回 cipher 的 uuid/updated_at。
+ * 分块查询，避免 ids 数量超过 D1 绑定参数上限。
+ */
+export async function findCipherRefsForUser(
+  db: D1Database,
+  userUuid: string,
+  ids: string[],
+  includeDeleted: boolean
+): Promise<ExistingCipherRef[]> {
+  const byId = new Map<string, ExistingCipherRef>();
+  const deletedFilter = includeDeleted ? "" : " AND deleted_at IS NULL";
+
+  for (const group of chunk(ids, ID_CHUNK_SIZE)) {
+    const sql = `SELECT uuid, updated_at FROM ciphers
+      WHERE user_uuid = ? AND uuid IN (${placeholders(group.length)})${deletedFilter}`;
+    const { results } = await db
+      .prepare(sql)
+      .bind(userUuid, ...group)
+      .all<ExistingCipherRef>();
+    for (const row of results) {
+      byId.set(row.uuid, row);
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+/**
+ * 批量移动：重写 folders_ciphers 映射并推进 updated_at。
+ * 调用方需确认所有 ids 均属于当前用户且 folder 合法。
+ */
+export async function moveCipherRows(
+  db: D1Database,
+  userUuid: string,
+  refs: ExistingCipherRef[],
+  folderId: string | null
+): Promise<void> {
+  if (refs.length === 0) {
+    return;
+  }
+
+  const ids = refs.map((ref) => ref.uuid);
+  const updatedAt = nextBatchTimestamp(refs);
+  const statements: D1PreparedStatement[] = [];
+
+  for (const group of chunk(ids, ID_CHUNK_SIZE)) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers SET updated_at = ?
+            WHERE user_uuid = ? AND uuid IN (${placeholders(group.length)})`
+        )
+        .bind(updatedAt, userUuid, ...group)
+    );
+  }
+
+  for (const group of chunk(ids, ID_CHUNK_SIZE)) {
+    statements.push(
+      db
+        .prepare(
+          `DELETE FROM folders_ciphers WHERE cipher_uuid IN (${placeholders(group.length)})`
+        )
+        .bind(...group)
+    );
+  }
+
+  if (folderId !== null) {
+    for (const group of chunk(ids, INSERT_CHUNK_SIZE)) {
+      const rows = group.map(() => "(?, ?)").join(", ");
+      const values = group.flatMap((id) => [id, folderId]);
+      statements.push(
+        db
+          .prepare(`INSERT INTO folders_ciphers (cipher_uuid, folder_uuid) VALUES ${rows}`)
+          .bind(...values)
+      );
+    }
+  }
+
+  await db.batch(statements);
+}
+
+/** 批量软删除；已删除条目保持原 deleted_at（幂等）。 */
+export async function softDeleteCipherRows(
+  db: D1Database,
+  userUuid: string,
+  refs: ExistingCipherRef[]
+): Promise<void> {
+  if (refs.length === 0) {
+    return;
+  }
+
+  const ids = refs.map((ref) => ref.uuid);
+  const updatedAt = nextBatchTimestamp(refs);
+  const statements: D1PreparedStatement[] = [];
+
+  for (const group of chunk(ids, ID_CHUNK_SIZE)) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE ciphers SET deleted_at = ?, updated_at = ?
+            WHERE user_uuid = ? AND deleted_at IS NULL
+              AND uuid IN (${placeholders(group.length)})`
+        )
+        .bind(updatedAt, updatedAt, userUuid, ...group)
+    );
+  }
+
+  await db.batch(statements);
+}

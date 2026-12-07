@@ -4,7 +4,7 @@
 - 估算：4–5 人日
 - 依赖：M1（鉴权、用户/设备）、ADR-0003、ADR-0004
 - 协议契约：[architecture/protocol.md](../architecture/protocol.md) 第 6 节
-- 状态：⬜ 未开始
+- 状态：🟡 核心实现完成（B1–B15 集成测试通过；CLI E2E 待主工作区验证）
 
 ## 1. 背景与目标
 
@@ -186,3 +186,14 @@
 - [ ] sync 无 N+1（查询计数测试）
 - [ ] 文档与实现一致
 - [ ] 无敏感日志
+
+## 9. 实现说明（M2）
+
+- 代码：`src/handlers/vault.ts`（sync/domains）、`src/handlers/folders.ts`、`src/handlers/ciphers.ts`、`src/services/ciphers.ts`、`src/services/folders.ts`、`src/routes/vault.ts`。
+- sync 查询：鉴权加载用户 1 次 + `ciphers LEFT JOIN folders_ciphers` 1 次 + folders 1 次，共 3 次 D1 查询；`tests/m2-sync.spec.ts` 通过 spy 断言为 3 次。
+- `data` 只保存与当前 `type` 匹配的类型对象（login/secureNote/card/identity/sshKey），响应按 type 输出对应 PascalCase 字段，避免类型载荷互串。
+- 更新为局部合并语义：缺省字段保留原值；`folderId: null` 表示移出文件夹；`type` 改变但未提供类型对象时清空 `data`。
+- `lastKnownRevisionDate` 早于服务端 `updated_at` → 409，非法时间 → 400；所有写操作保证 `RevisionDate` 严格递增（同毫秒 +1ms）。
+- 单条软删除/恢复返回 200 + 完整 cipher（含 `DeletedDate`）；批量 move/delete 成功返回 204。`GET /api/ciphers/{id}` 对软删除条目返回 404。
+- 批量操作 `ids` 上限 500；按 D1 绑定参数上限分块查询/写入；任一 id 不存在或属于他人时整体 404，不产生半写。
+- 测试：`tests/m2-sync.spec.ts`、`tests/m2-folders.spec.ts`、`tests/m2-ciphers.spec.ts` 共 32 个用例，覆盖 B1–B15。
