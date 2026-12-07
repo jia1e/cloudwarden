@@ -118,4 +118,9 @@ export interface TokenRequest {
   twoFactorToken?: string;
   twoFactorRemember?: number;
   refreshToken?: string;
+  /** P3 Sends：grant_type=send_access 的字段。 */
+  sendId?: string;
+  passwordHashB64?: string;
+  email?: string;
+  otp?: string;
 }

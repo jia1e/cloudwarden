@@ -4,6 +4,12 @@ import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
 import { parseJson } from "../lib/validation";
 import {
+  attachmentsJsonByCipher,
+  attachmentsJsonForCipher,
+  deleteAttachmentsForCipher,
+  deleteAttachmentsForUser,
+} from "../services/attachments";
+import {
   deleteCipherRow,
   findCipherRefsForUser,
   findCipherRow,
@@ -153,11 +159,26 @@ async function findCipherOr404(
   return cipher;
 }
 
+function originOf(c: Context<AppEnv>): string {
+  return new URL(c.req.url).origin;
+}
+
+/** 返回带附件数组的 cipher JSON（空附件按 Vaultwarden 为 null）。 */
+async function cipherJsonFor(c: Context<AppEnv>, cipher: CipherRow): Promise<Record<string, unknown>> {
+  const attachments = await attachmentsJsonForCipher(getDb(c), cipher.uuid, originOf(c));
+  return toCipherJson(cipher, attachments);
+}
+
 export async function listCiphers(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const rows = await listCipherRows(getDb(c), user.userId);
+  const attachmentMap = await attachmentsJsonByCipher(
+    getDb(c),
+    rows.map((row) => row.uuid),
+    originOf(c)
+  );
   return c.json({
-    data: rows.map(toCipherJson),
+    data: rows.map((row) => toCipherJson(row, attachmentMap.get(row.uuid) ?? null)),
     object: "list",
     continuationToken: null,
   });
@@ -165,7 +186,7 @@ export async function listCiphers(c: Context<AppEnv>): Promise<Response> {
 
 export async function getCipher(c: Context<AppEnv>): Promise<Response> {
   const cipher = await findCipherOr404(c, false);
-  return c.json(toCipherJson(cipher));
+  return c.json(await cipherJsonFor(c, cipher));
 }
 
 export async function createCipher(c: Context<AppEnv>): Promise<Response> {
@@ -251,7 +272,7 @@ export async function updateCipher(c: Context<AppEnv>): Promise<Response> {
   });
 
   await touchUserRevision(db, user.userId);
-  return c.json(toCipherJson(updated));
+  return c.json(await cipherJsonFor(c, updated));
 }
 
 export async function softDeleteCipher(c: Context<AppEnv>): Promise<Response> {
@@ -260,7 +281,7 @@ export async function softDeleteCipher(c: Context<AppEnv>): Promise<Response> {
   const db = getDb(c);
   const deleted = await softDeleteCipherRow(db, user.userId, existing);
   await touchUserRevision(db, user.userId);
-  return c.json(toCipherJson(deleted));
+  return c.json(await cipherJsonFor(c, deleted));
 }
 
 export async function restoreCipher(c: Context<AppEnv>): Promise<Response> {
@@ -269,13 +290,15 @@ export async function restoreCipher(c: Context<AppEnv>): Promise<Response> {
   const db = getDb(c);
   const restored = await restoreCipherRow(db, user.userId, existing);
   await touchUserRevision(db, user.userId);
-  return c.json(toCipherJson(restored));
+  return c.json(await cipherJsonFor(c, restored));
 }
 
 export async function deleteCipher(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const existing = await findCipherOr404(c, true);
   const db = getDb(c);
+  // 先清理 R2 对象；失败则保留元数据，客户端可重试，避免产生 orphan 对象。
+  await deleteAttachmentsForCipher(c.env.ATTACHMENTS, db, user.userId, existing.uuid);
   await deleteCipherRow(db, user.userId, existing.uuid);
   await touchUserRevision(db, user.userId);
   return c.body(null, 204);
@@ -337,7 +360,7 @@ export async function archiveCipher(c: Context<AppEnv>): Promise<Response> {
   if (!updated) {
     throw ApiError.notFound();
   }
-  return c.json(toCipherJson(updated));
+  return c.json(await cipherJsonFor(c, updated));
 }
 
 export async function unarchiveCipher(c: Context<AppEnv>): Promise<Response> {
@@ -347,7 +370,7 @@ export async function unarchiveCipher(c: Context<AppEnv>): Promise<Response> {
   if (!updated) {
     throw ApiError.notFound();
   }
-  return c.json(toCipherJson(updated));
+  return c.json(await cipherJsonFor(c, updated));
 }
 
 export async function archiveCiphers(c: Context<AppEnv>): Promise<Response> {
@@ -394,7 +417,10 @@ export async function purgeCiphers(c: Context<AppEnv>): Promise<Response> {
   } else {
     throw ApiError.badRequest("masterPasswordHash cannot be blank");
   }
-  await purgeUserVault(getDb(c), user.uuid);
+  const db = getDb(c);
+  // 附件对象先于 D1 元数据删除；失败时不清理数据库，允许重试。
+  await deleteAttachmentsForUser(c.env.ATTACHMENTS, db, user.uuid);
+  await purgeUserVault(db, user.uuid);
   return c.body(null, 204);
 }
 

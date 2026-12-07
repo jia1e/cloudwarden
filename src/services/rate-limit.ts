@@ -10,7 +10,8 @@ export type RateLimitBucket =
   | "login:email"
   | "prelogin:ip"
   | "register:ip"
-  | "2fa:user";
+  | "2fa:user"
+  | "send-access:ip";
 
 export interface RateLimitPolicy {
   limit: number;
@@ -24,6 +25,8 @@ export const RATE_LIMIT_POLICIES: Record<RateLimitBucket, RateLimitPolicy> = {
   "prelogin:ip": { limit: 60, windowSeconds: 300 },
   "register:ip": { limit: 5, windowSeconds: 3600 },
   "2fa:user": { limit: 10, windowSeconds: 300 },
+  // P3 Sends 匿名访问/密码校验：按 IP 限流，避免离线爆破。
+  "send-access:ip": { limit: 30, windowSeconds: 300 },
 };
 
 export interface RateLimitDecision {

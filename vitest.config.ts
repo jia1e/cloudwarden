@@ -15,6 +15,11 @@ export default defineConfig({
           PASSWORD_PEPPER: "test-password-pepper-not-for-production",
           JWT_SECRET_PREVIOUS: "test-jwt-secret-previous",
           PASSWORD_PEPPER_PREVIOUS: "test-password-pepper-previous",
+          // P3 测试用较小的文件上限，便于覆盖超限/配额分支。
+          ATTACHMENT_MAX_BYTES: "5242880",
+          ATTACHMENT_USER_QUOTA_BYTES: "1572864",
+          SEND_MAX_BYTES: "5242880",
+          SEND_USER_QUOTA_BYTES: "1572864",
         },
       },
     }),

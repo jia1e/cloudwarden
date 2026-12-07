@@ -15,6 +15,12 @@ export interface AppBindings extends CloudflareBindings {
   RATE_LIMIT_PRELOGIN_IP?: string;
   RATE_LIMIT_REGISTER_IP?: string;
   RATE_LIMIT_2FA_USER?: string;
+  RATE_LIMIT_SEND_ACCESS_IP?: string;
+  /** P3 文件大小/配额（字节，字符串形式注入）；缺省使用 lib/limits.ts 的默认值。 */
+  ATTACHMENT_MAX_BYTES?: string;
+  ATTACHMENT_USER_QUOTA_BYTES?: string;
+  SEND_MAX_BYTES?: string;
+  SEND_USER_QUOTA_BYTES?: string;
 }
 
 export interface AppEnv {
