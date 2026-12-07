@@ -1,0 +1,150 @@
+# 部署与运维手册
+
+## 1. 前置条件
+
+- Cloudflare 账号（免费计划即可）。
+- `pnpm install` 完成；`pnpm wrangler login` 已登录。
+- 仓库中 `wrangler.jsonc` 的 `database_id` 当前继承自旧项目，**部署前必须替换**。
+
+## 2. 首次部署
+
+### 2.1 创建 D1
+
+```bash
+pnpm wrangler d1 create cloudwarden-db
+```
+
+将输出的 `database_id` 写入 `wrangler.jsonc`：
+
+```jsonc
+"d1_databases": [{
+  "binding": "DB",
+  "database_name": "cloudwarden-db",
+  "database_id": "<新的 database_id>",
+  "migrations_dir": "migrations"
+}]
+```
+
+> 不要复用旧库：旧 schema 与本项目 migration 不兼容，会出现 `table already exists`。
+
+### 2.2 配置 secrets
+
+```bash
+openssl rand -hex 32   # JWT_SECRET
+openssl rand -hex 32   # PASSWORD_PEPPER
+pnpm wrangler secret put JWT_SECRET
+pnpm wrangler secret put PASSWORD_PEPPER
+```
+
+本地开发复制 `.dev.vars.example` 为 `.dev.vars` 并填入相同的键（值可不同）。
+
+**pepper 丢失 = 所有用户无法登录**；必须存入密码管理器/密钥库，禁止提交仓库。
+
+### 2.3 远端 migration
+
+```bash
+pnpm db:migrate:remote
+# 等价于 wrangler d1 migrations apply cloudwarden-db --remote
+```
+
+确认输出包含全部 migration 且状态为 success。
+
+### 2.4 部署
+
+```bash
+pnpm deploy
+```
+
+记录输出的 Worker URL；若使用自定义域名，先在 Cloudflare Dashboard 绑定并等待证书生效。
+
+### 2.5 冒烟
+
+```bash
+curl -s https://<domain>/api/config | head
+bw config server https://<domain>
+BITWARDENCLI_APPDATA_DIR=/tmp/cw-prod bw login <user> <password> --raw
+BITWARDENCLI_APPDATA_DIR=/tmp/cw-prod bw sync
+```
+
+验收：config 的 api/identity URL 正确；login 成功；sync 无解析错误。
+
+## 3. 发布检查清单
+
+- [ ] `pnpm typecheck && pnpm test && pnpm build` 全绿
+- [ ] 新 migration 已在本地空库验证
+- [ ] `JWT_SECRET`、`PASSWORD_PEPPER` 已配置且未变更（除非计划轮换）
+- [ ] 部署前已做 D1 导出备份
+- [ ] 部署后 CLI 冒烟通过
+- [ ] 观察 5 分钟错误率/CPU；`wrangler tail` 无异常
+
+## 4. 备份与恢复
+
+### 导出
+
+```bash
+pnpm wrangler d1 export cloudwarden-db --remote --output backup-$(date +%F).sql
+```
+
+建议每日执行并保留 7 天；免费版可用 GitHub Actions 定时任务 + R2/对象存储（自选）。
+
+### 恢复
+
+1. 新建 D1（或清空目标库）。
+2. `wrangler d1 execute <db> --remote --file backup.sql`。
+3. 应用后续 migration（如备份早于最新 schema）。
+4. 冒烟验证登录与 sync。
+
+> 恢复会包含 `password_hash`（HMAC 后）与加密数据；备份文件按敏感数据处理。
+
+## 5. 回滚
+
+```bash
+pnpm wrangler deployments list
+pnpm wrangler rollback <deployment-id>
+```
+
+- schema 变更只增不改，旧代码可读取新库（新增列有默认值/可空）。
+- 若 rollback 后出现 500，检查是否依赖了新列；必要时前滚修复，不回退 schema。
+
+## 6. 监控与排障
+
+| 项 | 方式 |
+| --- | --- |
+| 日志 | `pnpm wrangler tail`；Observability 面板 |
+| 错误 | 5xx 比例；统一错误响应不含内部信息 |
+| 性能 | CPU 时间、请求耗时；免费版 10ms/请求 |
+| D1 | 读写行数、存储；免费额度见架构文档 |
+| 限流 | 429 比例；异常升高说明攻击或配置错误 |
+
+### 常见问题
+
+| 现象 | 排查 |
+| --- | --- |
+| 部署后 login 500 | `JWT_SECRET`/`PASSWORD_PEPPER` 是否缺失；`wrangler tail` 看异常 |
+| login 400 密码错误 | 用户是否用旧密码库；pepper 是否变更；注册哈希算法 |
+| 所有请求 401 | access token 过期/security_stamp 变更；重新登录 |
+| migration 冲突 | 是否复用了旧 D1；新建库重来 |
+| 429 频繁 | 限流阈值或攻击；检查 `rate_limits` 键 |
+| 免费额度耗尽 | 请求/写行数；优化或升级计划 |
+
+## 7. Secret 轮换
+
+| Secret | 影响 | 步骤 |
+| --- | --- | --- |
+| `JWT_SECRET` | 所有 access token 失效（refresh 仍有效） | 更新 secret → 部署/生效 → 客户端刷新或重新登录 |
+| `PASSWORD_PEPPER` | 所有用户密码校验失效 | **需迁移方案**：双 pepper 校验（旧+新）→ 用户登录时逐步重写 → 移除旧 pepper。MVP 未实现自动迁移，轮换前必须评估 |
+
+## 8. 成本与限额
+
+- Workers 免费：100,000 请求/天、10ms CPU/请求。
+- D1 免费：5 GB、5,000,000 行读/天、100,000 行写/天。
+- 个人使用（1–5 用户）远低于额度；sync 频率与 cipher 数量是主要变量。
+- 超出限额时 Cloudflare 会限流/报错；监控 429/5xx。
+
+## 9. CI/CD（可选）
+
+GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需要：
+
+- `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` secrets；
+- 仅在 `main` 分支且测试通过后 `wrangler deploy`；
+- 部署前备份 D1（需 API token 权限）。
