@@ -20,6 +20,7 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const repo = process.env.WEB_VAULT_REPO ?? "jia1e/cloudwarden_clients";
+const outputDir = process.env.WEB_VAULT_OUTPUT_DIR ?? "web/dist";
 const releaseTag = process.env.WEB_VAULT_RELEASE_TAG?.trim() ?? "";
 const headers = { Accept: "application/vnd.github+json" };
 if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -46,9 +47,10 @@ try {
   if (!(await readFile(join(unpacked, "index.html")).catch(() => null))) {
     throw new Error("release does not contain web-vault/index.html");
   }
-  await rm("web", { recursive: true, force: true });
-  await execFileAsync("cp", ["-R", unpacked, "web"]);
-  console.log(`[frontend] downloaded ${repo} ${tag} -> web/`);
+  await rm(outputDir, { recursive: true, force: true });
+  await execFileAsync("mkdir", ["-p", outputDir]);
+  await execFileAsync("cp", ["-R", `${unpacked}/.`, outputDir]);
+  console.log(`[frontend] downloaded ${repo} ${tag} -> ${outputDir}/`);
 } finally {
   await rm(workdir, { recursive: true, force: true });
 }

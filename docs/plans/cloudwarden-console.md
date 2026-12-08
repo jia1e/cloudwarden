@@ -1,6 +1,6 @@
 # Cloudwarden Console 方案与实现阶段
 
-- 状态：方案稿（尚未实现）
+- 状态：Phase 1 骨架已开始（未切换生产）
 - 日期：2026-12-08
 - 目标：用 React 实现 Cloudwarden 自有 Web 控制台，替代完整 Bitwarden Web Vault
 - 技术栈：React + Vite + TypeScript + Tailwind CSS + shadcn/ui + React Router
@@ -619,13 +619,13 @@ CSRF          -> SameSite + 自定义 header / origin 校验
 
 ## 10. 构建与部署改造（后续实施）
 
-当前：
+当前已切换为：
 
 ```jsonc
-"assets": { "directory": "./web" }
+"assets": { "directory": "./web/dist" }
 ```
 
-目标：
+计划：
 
 ```jsonc
 "assets": {
@@ -725,6 +725,7 @@ Vite dev server 代理 `/api`、`/identity` 到本地 Worker。
 
 - 本文档：**方案稿**
 - 代码：**未开始**
-- `web/`：当前仍为占位入口
-- `wrangler.jsonc`：仍指向 `./web`
-- 下一步：确认 crypto SDK 与会话方案后进入 Phase 1
+- `web/`：React/Vite Phase 1 骨架已落地
+- `wrangler.jsonc`：已指向 `./web/dist`
+- 生产部署：仍下载 `cloudwarden_clients` release 到 `web/dist` 作为回退
+- 下一步：完成 Phase 1 验收，进入 Phase 2 crypto/login

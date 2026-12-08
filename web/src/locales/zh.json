@@ -1,0 +1,49 @@
+{
+  "brand": { "name": "Cloudwarden", "tagline": "账户与安全控制台" },
+  "common": {
+    "language": "语言",
+    "theme": "主题",
+    "themeLight": "浅色",
+    "themeDark": "深色",
+    "themeSystem": "跟随系统",
+    "back": "返回",
+    "comingSoon": "将在后续阶段实现",
+    "comingSoonDescription": "本页是 Phase 1 的界面骨架；账户与安全流程将在后续阶段接入 API。",
+    "unavailable": "不可用",
+    "closeMenu": "关闭菜单",
+    "openMenu": "打开菜单"
+  },
+  "nav": {
+    "account": "账户",
+    "security": "安全",
+    "sends": "Send",
+    "emergency": "紧急访问",
+    "appearance": "外观",
+    "backToLogin": "返回登录"
+  },
+  "public": {
+    "loginTitle": "登录",
+    "loginSubtitle": "使用你的 Cloudwarden 账户。",
+    "finishTitle": "完成账户创建",
+    "verifyTitle": "验证邮箱",
+    "sendTitle": "打开 Send",
+    "emergencyTitle": "紧急访问邀请",
+    "expiredTitle": "链接已失效",
+    "hintTitle": "请求密码提示",
+    "recoverTitle": "恢复两步登录",
+    "notFoundTitle": "页面不存在",
+    "notFoundDescription": "你访问的页面不存在。"
+  },
+  "settings": {
+    "account": "账户",
+    "accountDescription": "个人资料、邮箱和账户信息。",
+    "security": "安全",
+    "securityDescription": "主密码、两步登录和设备。",
+    "sends": "Send",
+    "sendsDescription": "创建和管理临时分享。",
+    "emergency": "紧急访问",
+    "emergencyDescription": "管理信任联系人和访问请求。",
+    "appearance": "外观",
+    "appearanceDescription": "主题和语言偏好。"
+  }
+}

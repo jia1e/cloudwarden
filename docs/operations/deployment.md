@@ -58,7 +58,7 @@ pnpm wrangler secret put RESEND_API_KEY
 - `MAIL_FROM`：已在 Resend 验证的发件人（例如 `Cloudwarden <noreply@example.com>`）。
 - `MAIL_REPLY_TO`：可选回复地址。
 - 不配置 `PUBLIC_URL`：邮件服务使用请求 origin 生成验证链接。
-- Web Vault：`web/index.html` 是跟踪的占位入口；可选地从 `cloudwarden_clients` release 下载覆盖。
+- Web Vault：静态入口为 `web/dist`；`web/` 是 React Console 源码。当前生产仍从 `cloudwarden_clients` release 下载完整 Web Vault 到 `web/dist` 作为回退。
 
 本地开发复制 `.dev.vars.example` 为 `.dev.vars` 并填入相同的键（值可不同）。
 
@@ -90,7 +90,7 @@ gh variable set WEB_VAULT_RELEASE_TAG --repo jia1e/cloudwarden --body cloudwarde
 gh variable set DEPLOY_WEB_VAULT --repo jia1e/cloudwarden --body true
 ```
 
-CI 从 `jia1e/cloudwarden_clients` release 下载 `cloudwarden_web_v<version>.tar.gz`，解压覆盖 `web/`。独立前端仓库负责源码、Vaultwarden 兼容修改、Cloudwarden 品牌和 release。
+CI 从 `jia1e/cloudwarden_clients` release 下载 `cloudwarden_web_v<version>.tar.gz`，解压到 `web/dist/`。独立前端仓库负责官方 Web Vault 源码、Cloudwarden 品牌和 release；`web/` 中的 React Console 是后续替代方案。
 
 ### 2.6 部署
 
@@ -203,7 +203,8 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 | D1 | 复用空的 `cloudwarden-db`（`c22a1c05-82ba-49f8-9db0-56061ebcb3e6`），已应用 0001–0006 |
 | Secrets | `JWT_SECRET`、`PASSWORD_PEPPER`、`RESEND_API_KEY` 已配置；JWT/pepper 备份在 `~/cloudwarden-deploy-secrets-20261208-042125.env`（chmod 600） |
 | 注册 | `SIGNUPS_VERIFY=true`，Resend 邮件验证；旧注册别名已删除 |
-| Web Vault | 已启用 `DEPLOY_WEB_VAULT=true`；使用 `cloudwarden_clients` release `cloudwarden-web-v2026.11.1-1`，完整 Static Assets 部署 |
+| Web Vault | 已启用 `DEPLOY_WEB_VAULT=true`；使用 `cloudwarden_clients` release `cloudwarden-web-v2026.11.1-1`，部署到 `web/dist/` |
+| Web Console | Phase 1 骨架已落地；尚未切换生产 |
 | GitHub | https://github.com/jia1e/cloudwarden；CI/CD workflow 已通过（test + deploy + smoke） |
 | CI 凭证 | `CLOUDFLARE_API_TOKEN` 当前为临时 Wrangler OAuth token，需替换为 Cloudflare Dashboard 创建的长期 API Token |
 | 冒烟 | `/api/config`、`/api/version`、注册、CLI 登录、`bw sync`、R2 附件上传/下载通过 |

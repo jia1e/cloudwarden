@@ -29,6 +29,7 @@ export default defineConfig({
   ],
   test: {
     setupFiles: ["./tests/setup.ts"],
+    exclude: ["**/node_modules/**", "web/**", "dist/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary"],

@@ -42,7 +42,7 @@
 | P1 生产安全与运维 | ✅ 代码/脚本完成（远端部署待凭据） | [improvements/P1-production-security.md](improvements/P1-production-security.md) |
 | P2 个人 Vault 体验 | ✅ 完成（邮件供应商为条件项） | [improvements/P2-personal-vault.md](improvements/P2-personal-vault.md) |
 | P3 文件与轻协作 | ✅ 完成（通知降级；Send 邮件 OTP 未实现） | [improvements/P3-files-collaboration.md](improvements/P3-files-collaboration.md) |
-| M5 Web Console | 📝 方案稿 | [plans/cloudwarden-console.md](plans/cloudwarden-console.md) |
+| M5 Web Console | 🚧 Phase 1 骨架进行中 | [plans/cloudwarden-console.md](plans/cloudwarden-console.md) |
 
 ## 写作规范
 

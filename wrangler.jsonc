@@ -21,10 +21,12 @@
   "observability": {
     "enabled": true
   },
-  // 仅保留 web/index.html 占位入口；前端可选地从 cloudwarden_clients
-  // release 下载后覆盖。API 路径交给 Worker，其余由 Static Assets 服务。
+  // 前端源码在 web/；构建/发布产物写入 web/dist。
+  // Cloudwarden Console 建好后由 web:build 生成；当前部署仍可选地
+  // 下载 cloudwarden_clients release 到 web/dist 作为兼容前端。
+  // API 路径交给 Worker，其余由 Static Assets 服务。
   "assets": {
-    "directory": "./web",
+    "directory": "./web/dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": [
       "/api/*",

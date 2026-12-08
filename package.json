@@ -25,7 +25,11 @@
     "release:preflight": "bash scripts/release/preflight.sh",
     "release:deploy": "bash scripts/release/deploy.sh",
     "release:backup": "bash scripts/release/backup.sh",
-    "release:rollback": "bash scripts/release/rollback.sh"
+    "release:rollback": "bash scripts/release/rollback.sh",
+    "web:install": "pnpm --dir web install",
+    "web:dev": "pnpm --dir web dev",
+    "web:build": "pnpm --dir web build",
+    "web:test": "pnpm --dir web test"
   },
   "dependencies": {
     "hono": "^4.13.23",

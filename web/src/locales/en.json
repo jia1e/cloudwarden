@@ -1,0 +1,49 @@
+{
+  "brand": { "name": "Cloudwarden", "tagline": "Account and security console" },
+  "common": {
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "back": "Back",
+    "comingSoon": "Coming in a later phase",
+    "comingSoonDescription": "This page is part of the Phase 1 shell. The account and security workflows will be connected to the API in later phases.",
+    "unavailable": "Not available",
+    "closeMenu": "Close menu",
+    "openMenu": "Open menu"
+  },
+  "nav": {
+    "account": "Account",
+    "security": "Security",
+    "sends": "Send",
+    "emergency": "Emergency access",
+    "appearance": "Appearance",
+    "backToLogin": "Back to sign in"
+  },
+  "public": {
+    "loginTitle": "Sign in",
+    "loginSubtitle": "Use your Cloudwarden account.",
+    "finishTitle": "Finish creating your account",
+    "verifyTitle": "Verify your email",
+    "sendTitle": "Open a Send",
+    "emergencyTitle": "Emergency access invitation",
+    "expiredTitle": "This link has expired",
+    "hintTitle": "Request password hint",
+    "recoverTitle": "Recover two-step login",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "The page you requested does not exist."
+  },
+  "settings": {
+    "account": "Account",
+    "accountDescription": "Profile, email, and account information.",
+    "security": "Security",
+    "securityDescription": "Master password, two-step login, and devices.",
+    "sends": "Send",
+    "sendsDescription": "Create and manage temporary shares.",
+    "emergency": "Emergency access",
+    "emergencyDescription": "Manage trusted contacts and access requests.",
+    "appearance": "Appearance",
+    "appearanceDescription": "Theme and language preferences."
+  }
+}

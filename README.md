@@ -5,9 +5,9 @@ Cloudflare Workers + D1 + Hono 实现的 Bitwarden 兼容服务端。
 > **当前状态：M1–M4 + P0–P3 已实现（远端部署待 Cloudflare 凭据）**
 > 已实现注册/登录/刷新、设备、profile、Vault 同步/文件夹/密码条目 CRUD、v2 accountKeys、修改密码/KDF、TOTP 2FA、限流、附件、Sends、Auth Requests、紧急访问。
 > 187 个自动化测试通过；官方 Bitwarden CLI 的登录、sync、CRUD、2FA 登录均通过实测。
-> Worker 名：`cloudwarden`，URL：**https://cloudwarden.jia1e.workers.dev**。Web Vault 前端为可选项，由独立 `cloudwarden_clients` release 提供；未启用时根路径返回占位 HTML。
+> Worker 名：`cloudwarden`，URL：**https://cloudwarden.jia1e.workers.dev**。生产暂用独立 `cloudwarden_clients` release 的完整 Web Vault；`web/` 中的 Cloudwarden Console 仍处于 Phase 1。
 >
-> Web Vault 由 Workers Static Assets 托管，前端构建产物不进入仓库；注册默认要求邮箱验证（Resend）。CI/CD：https://github.com/jia1e/cloudwarden/actions
+> Web 前端由 Workers Static Assets 托管，构建产物 `web/dist/` 不进入仓库；注册默认要求邮箱验证（Resend）。CI/CD：https://github.com/jia1e/cloudwarden/actions
 > 通知端点当前明确 501 降级；邮箱 2FA 仍为禁用态；组织/集合/SSO 留待后续。详见 [docs/improvements/README.md](docs/improvements/README.md)。
 
 ## 技术栈
@@ -50,6 +50,9 @@ curl -X POST http://127.0.0.1:8787/identity/accounts/prelogin \
 | `pnpm dev` | 启动本地 Worker（含本地 D1） |
 | `pnpm db:migrate:local` | 对本地 D1 应用 `migrations/` |
 | `pnpm test` | 运行 Vitest（自动应用 migration，每个测试文件独立数据库） |
+| `pnpm web:dev` | 启动 Cloudwarden Console 开发服务器 |
+| `pnpm web:test` | 运行前端测试 |
+| `pnpm web:build` | 构建前端到 `web/dist` |
 | `pnpm test:watch` | 监听模式 |
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm build` | `wrangler deploy --dry-run` 构建检查 |

@@ -1,5 +1,5 @@
 node_modules
-dist/
+/dist/
 .wrangler/
 coverage/
 
@@ -11,7 +11,13 @@ coverage/
 .DS_Store
 *.log
 
-# Optional Web Vault static assets. Only the placeholder entry is tracked.
-web/*
-!web/index.html
+# Web console frontend
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+web/.vite/
+web/.env
+web/.env.*
+!web/.env.example
+
 .cache/
