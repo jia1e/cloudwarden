@@ -11,7 +11,7 @@ coverage/
 .DS_Store
 *.log
 
-# Generated Web Vault assets (prepare from upstream at deploy time)
-web-vault-dist/*
-!web-vault-dist/.gitkeep
+# Optional Web Vault static assets. Only the placeholder entry is tracked.
+web/*
+!web/index.html
 .cache/

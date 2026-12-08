@@ -30,8 +30,8 @@ describe("Resend registration email", () => {
 
   it("builds the Vaultwarden finish-signup URL with encoded parameters", () => {
     const url = registrationVerificationUrl(
-      { ...BASE_ENV, PUBLIC_URL: "https://vault.example.com/" },
-      "https://ignored.example.com",
+      BASE_ENV,
+      "https://vault.example.com/",
       "user+tag@example.com",
       "token with spaces"
     );

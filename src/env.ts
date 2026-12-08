@@ -27,7 +27,6 @@ export interface AppBindings extends CloudflareBindings {
   MAIL_FROM?: string;
   MAIL_REPLY_TO?: string;
   RESEND_API_KEY?: string;
-  PUBLIC_URL?: string;
   SIGNUPS_VERIFY?: string;
   SIGNUPS_VERIFY_RESEND_TIME?: string;
 }

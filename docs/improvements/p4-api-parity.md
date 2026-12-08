@@ -167,9 +167,9 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
 
 ### 6.2 Web Vault
 
-- 前端代码不进入仓库；`scripts/web-vault/prepare.mjs` 按版本下载 Vaultwarden 官方 patch 产物，校验 SHA256，去除 source map，生成 `web-vault-dist/`。
+- 前端代码不进入 Cloudwarden 仓库；`web/index.html` 是跟踪的占位入口。
 - 使用 **Workers Static Assets** 托管，不使用 R2；`run_worker_first` 保留 `/api/*`、`/identity/*`、`/attachments/*`、`/icons/*`、`/notifications/*` 给 Worker。
-- 仅排除 `.map`；其余 Vaultwarden patch 资源全部保留（274 文件，约 94.8 MiB）。
+- 前端独立仓库 `cloudwarden_clients` 负责官方 Bitwarden 源码、Vaultwarden 兼容修改和 Cloudwarden 品牌；Cloudwarden 部署时可选下载其 release 覆盖 `web/`。
 - 不包含 Vaultwarden 管理员页面；Web Vault 产物本身只含用户端 SPA。
 
 ## 7. 验证
@@ -185,7 +185,7 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
 ## 8. 相关提交
 
 - `560e605` iOS 注册三段流程
-- 邮件验证（Resend）与 Web Vault（Workers Static Assets + `prepare.mjs`）
+- 邮件验证（Resend）与可选 Web Vault（Static Assets + 独立 `cloudwarden_clients` release）
 - `b72e084` 认证哈希别名
 - `0a0b9ab` iOS 注册密钥字段 / SDK prelogin
 - 本轮提交：附件/PUT 对齐（见 git log）

@@ -1,7 +1,9 @@
-name: CI and Deploy
+name: Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Backend CI"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -17,31 +19,20 @@ env:
   PNPM_VERSION: "10.20.0"
 
 jobs:
-  test:
-    name: Typecheck and test
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-
   deploy:
-    name: Deploy to Cloudflare
-    needs: test
+    name: Deploy Worker and optional Web Vault
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -51,10 +42,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - name: Prepare Vaultwarden-patched Web Vault
+      # 默认只部署 web/index.html 占位页。将 DEPLOY_WEB_VAULT 设为 true 时，
+      # 下载独立 cloudwarden_clients release 覆盖占位页。
+      - name: Download Web Vault release (optional)
+        if: ${{ vars.DEPLOY_WEB_VAULT == 'true' }}
         env:
-          WEB_VAULT_VERSION: "2026.11.0"
-        run: pnpm web:vault:prepare
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WEB_VAULT_REPO: ${{ vars.WEB_VAULT_REPO || 'jia1e/cloudwarden_clients' }}
+          WEB_VAULT_VERSION: ${{ vars.WEB_VAULT_VERSION }}
+        run: pnpm frontend:download
 
       - name: Apply remote D1 migrations
         env:
@@ -94,7 +90,7 @@ jobs:
       - name: Smoke test
         run: |
           set -euo pipefail
-          BASE="https://cloudwarden-prod.jia1e.workers.dev"
+          BASE="https://cloudwarden.jia1e.workers.dev"
           curl -fsS "$BASE/api/alive" | grep -q '"status":"ok"'
           curl -fsS "$BASE/api/config" | grep -q '"object":"config"'
-          curl -fsS "$BASE/" | grep -qi '<app-root\|<html'
+          curl -fsS "$BASE/" | grep -qi '<html'

@@ -57,8 +57,8 @@ pnpm wrangler secret put RESEND_API_KEY
 - `SIGNUPS_VERIFY=true`：要求邮箱验证；此时必须配置 `MAIL_ENABLED=true`、`RESEND_API_KEY`、`MAIL_FROM`。
 - `MAIL_FROM`：已在 Resend 验证的发件人（例如 `Cloudwarden <noreply@example.com>`）。
 - `MAIL_REPLY_TO`：可选回复地址。
-- `PUBLIC_URL`：邮件链接使用的站点根 URL，必须与 Worker 对外域名一致。
-- Web Vault：`web-vault-dist/` 由 `pnpm web:vault:prepare` 生成，`pnpm deploy` 前自动执行。
+- 不配置 `PUBLIC_URL`：邮件服务使用请求 origin 生成验证链接。
+- Web Vault：`web/index.html` 是跟踪的占位入口；可选地从 `cloudwarden_clients` release 下载覆盖。
 
 本地开发复制 `.dev.vars.example` 为 `.dev.vars` 并填入相同的键（值可不同）。
 
@@ -82,13 +82,14 @@ pnpm db:migrate:remote
 
 ### 2.5 准备 Web Vault（可选，deploy 会自动执行）
 
-前端代码不进入仓库。`scripts/web-vault/prepare.mjs` 下载 Vaultwarden 官方 patch 并发布的对应版本 Web Vault，校验 SHA256，去掉 source map，生成 `web-vault-dist/`：
+前端代码不进入 Cloudwarden 仓库。默认部署 `web/index.html` 占位页。启用前端时：
 
 ```bash
-WEB_VAULT_VERSION=2026.11.0 pnpm web:vault:prepare
+gh variable set DEPLOY_WEB_VAULT --repo jia1e/cloudwarden --body true
+gh variable set WEB_VAULT_VERSION --repo jia1e/cloudwarden --body 2026.11.0
 ```
 
-`wrangler.jsonc` 的 `assets.directory` 指向该目录；`pnpm run deploy` 的 `predeploy` 会自动执行。
+CI 从 `jia1e/cloudwarden_clients` release 下载 `cloudwarden_web_v<version>.tar.gz`，解压覆盖 `web/`。独立前端仓库负责源码、Vaultwarden 兼容修改、Cloudwarden 品牌和 release。
 
 ### 2.6 部署
 
@@ -196,8 +197,8 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 
 | 项 | 值 |
 | --- | --- |
-| Worker | `cloudwarden-prod`（`wrangler.jsonc` 已使用该名称） |
-| URL | https://cloudwarden-prod.jia1e.workers.dev |
+| Worker | `cloudwarden`（旧 `cloudwarden` 已删除并重建；`cloudwarden-prod` 待清理） |
+| URL | https://cloudwarden.jia1e.workers.dev |
 | D1 | 复用空的 `cloudwarden-db`（`c22a1c05-82ba-49f8-9db0-56061ebcb3e6`），已应用 0001–0006 |
 | Secrets | `JWT_SECRET`、`PASSWORD_PEPPER`、`RESEND_API_KEY` 已配置；JWT/pepper 备份在 `~/cloudwarden-deploy-secrets-20261208-042125.env`（chmod 600） |
 | 注册 | `SIGNUPS_VERIFY=true`，Resend 邮件验证；旧注册别名已删除 |
@@ -209,6 +210,6 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 
 ### 说明
 
-- 原 `cloudwarden` Worker 存在旧 Durable Object 类 `CloudWarden`，直接覆盖会报 10064；本次新建 `cloudwarden-prod`，未动旧 Worker。
+- 2026-12-08 已删除旧 `cloudwarden` 并以同名重建；新 Worker 使用 `web/index.html` 占位入口。GitHub Actions 部署需长期 Cloudflare API Token。
 - 2026-12-08 已启用 R2、创建 `cloudwarden-attachments`，并用 `wrangler.jsonc`（含 R2 binding）重新部署；附件上传/下载验证通过。
 - 现有 `~/.cloudflared/config.yml` 指向的 tunnel UUID `6315…` 已不存在；实际 tunnel `gomoku`（`6562…`）无活动连接，hostname `mariosmushroom.daydayhappy.fun` 尚未接入本 Worker。

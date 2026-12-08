@@ -26,9 +26,9 @@ export function isSignupVerificationRequired(env: AppBindings): boolean {
   return flag(env, "SIGNUPS_VERIFY");
 }
 
-/** 邮件里的站点根地址，优先 PUBLIC_URL，其次请求 origin。 */
-export function publicBaseUrl(env: AppBindings, origin: string): string {
-  return (envValue(env, "PUBLIC_URL") ?? origin).replace(/\/+$/u, "");
+/** 邮件里的站点根地址始终使用请求 origin；不配置 PUBLIC_URL。 */
+export function publicBaseUrl(_env: AppBindings, origin: string): string {
+  return origin.replace(/\/+$/u, "");
 }
 
 function escapeHtml(value: string): string {
