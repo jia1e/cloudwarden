@@ -7,7 +7,8 @@ import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
-import { accessSend, accessSendFile, type SendAccess } from "../../../lib/api/sends";
+import { accessSend, accessSendFile, decryptSendContent, decryptSendName, type SendAccess } from "../../../lib/api/sends";
+import { urlB64ToBytes } from "../../../lib/crypto";
 import { ApiError } from "../../../lib/api/client";
 
 function textOf(value: unknown): string {
@@ -20,12 +21,14 @@ function textOf(value: unknown): string {
 
 export function SendAccessPage() {
   const { t } = useTranslation();
-  const { sendId } = useParams();
+  const { sendId, key } = useParams();
   const [password, setPassword] = useState("");
   const [send, setSend] = useState<SendAccess | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [decodedName, setDecodedName] = useState<string | null>(null);
+  const [decodedContent, setDecodedContent] = useState<string | null>(null);
 
   async function downloadFile(sendValue: SendAccess) {
     if (!sendId) return;
@@ -49,7 +52,20 @@ export function SendAccessPage() {
     setBusy(true);
     setError(null);
     try {
-      setSend(await accessSend(sendId, password || undefined));
+      const access = await accessSend(sendId, password || undefined);
+      setSend(access);
+      if (key) {
+        try {
+          const material = urlB64ToBytes(key);
+          setDecodedName(await decryptSendName(material, access.name));
+          setDecodedContent(access.type === 0 ? await decryptSendContent(key, access.text) : null);
+        } catch {
+          setDecodedName(access.name);
+          setDecodedContent(access.type === 0 ? textOf(access.text) : null);
+        }
+      } else {
+        setDecodedContent(access.type === 0 ? textOf(access.text) : null);
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("common.error"));
     } finally {
@@ -65,14 +81,14 @@ export function SendAccessPage() {
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>{send?.name ?? t("public.sendTitle")}</CardTitle>
+          <CardTitle>{decodedName ?? send?.name ?? t("public.sendTitle")}</CardTitle>
           <CardDescription>{t("public.sendDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {send ? (
             <div className="space-y-3">
               {send.type === 0 ? (
-                <pre className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">{textOf(send.text)}</pre>
+                <pre className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">{decodedContent ?? textOf(send.text)}</pre>
               ) : (
                 <div className="space-y-2">
                   <p className="text-sm text-muted-foreground">{t("public.fileSendDescription")}</p>

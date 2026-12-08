@@ -166,6 +166,11 @@
     "sendFile": "File",
     "chooseFile": "Choose a file",
     "inviteContact": "邀请联系人",
-    "emergencyInviteDescription": "联系人必须已有 Cloudwarden 账户；默认等待期为 7 天。"
+    "emergencyInviteDescription": "联系人必须已有 Cloudwarden 账户；默认等待期为 7 天。",
+    "invalidMasterPassword": "主密码错误",
+    "unlockFirst": "创建 Send 前请先解锁账户密钥",
+    "unlockSends": "解锁 Send 加密",
+    "unlockSendsDescription": "输入主密码以解密 Send 名称并创建加密链接。",
+    "unlock": "解锁"
   }
 }

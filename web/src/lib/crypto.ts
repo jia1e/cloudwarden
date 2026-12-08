@@ -207,3 +207,56 @@ export async function reencryptUserKey(
   const newMasterKey = await deriveMasterKey(email, newPassword, newKdf);
   return await encryptUserKey(userKey, newMasterKey);
 }
+
+export function bytesToUrlB64(bytes: Uint8Array): string {
+  return bytesToBase64(bytes).replace(/\+/gu, "-").replace(/\//gu, "_").replace(/=+$/u, "");
+}
+
+export function urlB64ToBytes(value: string): Uint8Array {
+  const normalized = value.replace(/-/gu, "+").replace(/_/gu, "/");
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+  return base64ToBytes(padded);
+}
+
+/** Send 密钥材料：32 字节。 */
+export function createSendMaterial(): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(32));
+}
+
+/**
+ * 官方客户端的 Send key 派生：
+ * HKDF-SHA256(material, salt="bitwarden-send", info="send", 64 bytes)。
+ */
+export async function deriveSendKey(material: Uint8Array): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey("raw", material as BufferSource, "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: encoder.encode("bitwarden-send"),
+      info: encoder.encode("send"),
+    },
+    key,
+    512
+  );
+  return new Uint8Array(bits);
+}
+
+export async function encryptSendText(material: Uint8Array, plaintext: string): Promise<string> {
+  const key = await deriveSendKey(material);
+  return await encryptString(encoder.encode(plaintext), key);
+}
+
+export async function decryptSendText(material: Uint8Array, encrypted: string): Promise<string> {
+  const key = await deriveSendKey(material);
+  return new TextDecoder().decode(await decryptString(encrypted, key));
+}
+
+/** Send.key 字段：用用户 64 字节 user key 加密 32 字节 material。 */
+export async function encryptSendMaterial(material: Uint8Array, userKey: Uint8Array): Promise<string> {
+  return await encryptString(material, userKey);
+}
+
+export async function decryptSendMaterial(encrypted: string, userKey: Uint8Array): Promise<Uint8Array> {
+  return await decryptString(encrypted, userKey);
+}

@@ -728,5 +728,5 @@ Vite dev server 代理 `/api`、`/identity` 到本地 Worker。
 - `web/`：React/Vite Console 已落地
 - `wrangler.jsonc`：已指向 `./web/dist`
 - 生产部署：直接构建 `web/` 并发布，不再下载 `cloudwarden_clients` release
-- 已完成：登录、注册收尾、密码/KDF、2FA、设备、API Key、Send（文本/文件）、外观、紧急访问邀请/接受
-- 待完善：邮箱验证/修改端点（后端邮件未实现）、紧急访问高级状态、官方 Send 加密兼容
+- 已完成：登录、注册收尾、密码/KDF、2FA、设备、API Key、Send（文本/文件、兼容加密）、外观、紧急访问邀请/接受
+- 待完善：邮箱验证/修改端点（后端邮件未实现）、紧急访问高级状态

@@ -1,4 +1,5 @@
 import { apiRequest } from "./client";
+import { bytesToUrlB64, createSendMaterial, encryptSendMaterial, encryptSendText, urlB64ToBytes, decryptSendText, decryptSendMaterial } from "../crypto";
 import type { ListResponse, Send } from "./types";
 
 export async function listSends(token: string): Promise<Send[]> {
@@ -37,23 +38,27 @@ export async function accessSendFile(accessId: string, fileId: string, password?
   });
 }
 
+export type CreatedSend = { send: Send; accessKey: string };
+
 export async function createTextSend(
   token: string,
+  userKey: Uint8Array,
   input: { name: string; content: string; password?: string; maxAccessCount?: number | null }
-): Promise<Send> {
+): Promise<CreatedSend> {
   const expiration = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const deletion = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  return await apiRequest<Send>("/api/sends", {
+  const material = createSendMaterial();
+  const send = await apiRequest<Send>("/api/sends", {
     method: "POST",
     token,
     json: {
       type: 0,
       authType: input.password ? 1 : 2,
-      key: crypto.randomUUID(),
+      key: await encryptSendMaterial(material, userKey),
       password: input.password || null,
-      name: input.name,
+      name: await encryptSendText(material, input.name),
       notes: null,
-      text: { text: input.content },
+      text: { text: await encryptSendText(material, input.content), hidden: false },
       maxAccessCount: input.maxAccessCount ?? null,
       expirationDate: expiration,
       deletionDate: deletion,
@@ -62,25 +67,28 @@ export async function createTextSend(
       emails: null,
     },
   });
+  return { send, accessKey: bytesToUrlB64(material) };
 }
 
 export async function createFileSend(
   token: string,
+  userKey: Uint8Array,
   input: { name: string; file: File; password?: string }
-): Promise<Send> {
+): Promise<CreatedSend> {
   const expiration = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const deletion = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const material = createSendMaterial();
   const created = await apiRequest<{ sendResponse: Send; url: string }>("/api/sends/file/v2", {
     method: "POST",
     token,
     json: {
       type: 1,
       authType: input.password ? 1 : 2,
-      key: crypto.randomUUID(),
+      key: await encryptSendMaterial(material, userKey),
       password: input.password || null,
-      name: input.name,
+      name: await encryptSendText(material, input.name),
       notes: null,
-      file: { fileName: input.file.name, size: input.file.size, sizeName: `${Math.ceil(input.file.size / 1024)} KB` },
+      file: { fileName: await encryptSendText(material, input.file.name), size: input.file.size, sizeName: `${Math.ceil(input.file.size / 1024)} KB` },
       fileLength: input.file.size,
       maxAccessCount: null,
       expirationDate: expiration,
@@ -101,5 +109,33 @@ export async function createFileSend(
     body,
   });
   if (!response.ok) throw new Error(`File upload failed (${response.status})`);
-  return send;
+  return { send, accessKey: bytesToUrlB64(material) };
+}
+
+export async function materialFromSendKey(userKey: Uint8Array, sendKey: string): Promise<Uint8Array | null> {
+  try {
+    return await decryptSendMaterial(sendKey, userKey);
+  } catch {
+    return null;
+  }
+}
+
+export async function decryptSendName(material: Uint8Array, name: string): Promise<string> {
+  try {
+    return await decryptSendText(material, name);
+  } catch {
+    return name;
+  }
+}
+
+export async function decryptSendContent(materialValue: string, value: unknown): Promise<string> {
+  const material = urlB64ToBytes(materialValue);
+  if (value && typeof value === "object" && "text" in value && typeof (value as { text: unknown }).text === "string") {
+    try {
+      return await decryptSendText(material, (value as { text: string }).text);
+    } catch {
+      return (value as { text: string }).text;
+    }
+  }
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }

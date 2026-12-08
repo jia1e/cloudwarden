@@ -9,9 +9,7 @@ const name = "Console E2E";
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ locale: "en-US" });
 const page = await context.newPage();
-page.on("console", (msg) => {
-  if (msg.type() === "error") console.error("browser:", msg.text());
-});
+page.on("console", (msg) => { if (msg.type() === "error") console.error("browser:", msg.text()); });
 
 try {
   const sendToken = await page.request.post(`${api}/identity/accounts/register/send-verification-email`, {
@@ -38,11 +36,13 @@ try {
   if ((await page.locator("#email").inputValue()) !== email) throw new Error("profile email mismatch");
 
   await page.goto(`${app}/#/sends`);
+  await page.getByLabel("Current master password").fill(password);
+  await page.getByRole("button", { name: "Unlock" }).click();
   await page.getByLabel("Name").fill("E2E Send");
   await page.getByLabel("Text").fill("hello from Cloudwarden console");
   await page.getByRole("button", { name: "Create text Send" }).click();
   await page.getByText("E2E Send", { exact: true }).waitFor({ timeout: 20_000 });
-  const link = await page.locator("code").filter({ hasText: "/#/send/" }).first().textContent();
+  const link = await page.getByTestId("last-send-link").textContent();
   if (!link) throw new Error("send link not rendered");
 
   const publicPage = await context.newPage();

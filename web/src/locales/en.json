@@ -166,6 +166,11 @@
     "sendFile": "File",
     "chooseFile": "Choose a file",
     "inviteContact": "Invite contact",
-    "emergencyInviteDescription": "The contact must already have a Cloudwarden account. The default wait time is 7 days."
+    "emergencyInviteDescription": "The contact must already have a Cloudwarden account. The default wait time is 7 days.",
+    "invalidMasterPassword": "Invalid master password",
+    "unlockFirst": "Unlock your account key before creating a Send",
+    "unlockSends": "Unlock Send encryption",
+    "unlockSendsDescription": "Enter your master password to decrypt Send names and create encrypted links.",
+    "unlock": "Unlock"
   }
 }
