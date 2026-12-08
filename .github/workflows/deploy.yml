@@ -20,7 +20,7 @@ env:
 
 jobs:
   deploy:
-    name: Deploy Worker and optional Web Vault
+    name: Deploy Worker and Web Console
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -42,24 +42,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # 第一阶段仍使用 cloudwarden_clients 的完整 Web Vault 作为生产回退；
-      # Cloudwarden Console 完成后再切换为 pnpm --dir web build 的产物。
-      - name: Download Web Vault release (optional)
-        if: ${{ vars.DEPLOY_WEB_VAULT == 'true' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WEB_VAULT_REPO: ${{ vars.WEB_VAULT_REPO || 'jia1e/cloudwarden_clients' }}
-          WEB_VAULT_RELEASE_TAG: ${{ vars.WEB_VAULT_RELEASE_TAG }}
-          WEB_VAULT_OUTPUT_DIR: web/dist
-        run: pnpm frontend:download
+      - name: Install Web Console dependencies
+        run: pnpm --dir web install --frozen-lockfile
 
-      - name: Ensure static entry
-        run: |
-          set -euo pipefail
-          mkdir -p web/dist
-          if [ ! -f web/dist/index.html ]; then
-            cp web/fallback.html web/dist/index.html
-          fi
+      - name: Build Web Console
+        run: pnpm --dir web build
 
       - name: Apply remote D1 migrations
         env:

@@ -185,7 +185,7 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
 ## 8. 相关提交
 
 - `560e605` iOS 注册三段流程
-- 邮件验证（Resend）与可选 Web Vault（Static Assets + 独立 `cloudwarden_clients` release）
+- 邮件验证（Resend）与 Cloudwarden Console（Static Assets）
 - `b72e084` 认证哈希别名
 - `0a0b9ab` iOS 注册密钥字段 / SDK prelogin
 - 本轮提交：附件/PUT 对齐（见 git log）

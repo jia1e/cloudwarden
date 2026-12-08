@@ -1,13 +1,16 @@
 import { HashRouter } from "react-router-dom";
 import { ThemeProvider } from "../lib/theme";
+import { AuthProvider } from "../lib/auth/AuthProvider";
 import { AppRoutes } from "./router";
 
 export function App() {
   return (
     <ThemeProvider>
-      <HashRouter>
-        <AppRoutes />
-      </HashRouter>
+      <AuthProvider>
+        <HashRouter>
+          <AppRoutes />
+        </HashRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 }

@@ -13,6 +13,6 @@ describe("public route shell", () => {
   it("keeps official hash routes reachable", async () => {
     window.location.hash = "#/finish-signup/?email=a%40b.c&token=t";
     render(<App />);
-    expect(await screen.findByText(/完成账户创建|Finish creating/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /完成账户创建|Finish creating/i })).toBeInTheDocument();
   });
 });

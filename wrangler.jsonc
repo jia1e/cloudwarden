@@ -21,9 +21,8 @@
   "observability": {
     "enabled": true
   },
-  // 前端源码在 web/；构建/发布产物写入 web/dist。
-  // Cloudwarden Console 建好后由 web:build 生成；当前部署仍可选地
-  // 下载 cloudwarden_clients release 到 web/dist 作为兼容前端。
+  // 前端源码在 web/；Cloudwarden Console 构建产物写入 web/dist。
+  // 生产部署直接构建并发布该目录；不再使用外部 Web Vault release。
   // API 路径交给 Worker，其余由 Static Assets 服务。
   "assets": {
     "directory": "./web/dist",
