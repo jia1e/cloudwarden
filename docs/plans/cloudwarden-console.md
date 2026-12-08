@@ -1,6 +1,6 @@
 # Cloudwarden Console 方案与实现阶段
 
-- 状态：已切换生产入口（Phase 2–5 主要流程已实现）
+- 状态：已切换生产入口（主要账户/安全/Send 流程已实现）
 - 日期：2026-12-08
 - 目标：用 React 实现 Cloudwarden 自有 Web 控制台，替代完整 Bitwarden Web Vault
 - 技术栈：React + Vite + TypeScript + Tailwind CSS + shadcn/ui + React Router
@@ -728,5 +728,5 @@ Vite dev server 代理 `/api`、`/identity` 到本地 Worker。
 - `web/`：React/Vite Console 已落地
 - `wrangler.jsonc`：已指向 `./web/dist`
 - 生产部署：直接构建 `web/` 并发布，不再下载 `cloudwarden_clients` release
-- 已完成：登录、注册收尾、密码/KDF、2FA、设备、API Key、Send、外观
-- 待完善：邮箱验证端点、文件 Send、紧急访问写操作、官方 Send 加密兼容
+- 已完成：登录、注册收尾、密码/KDF、2FA、设备、API Key、Send（文本/文件）、外观、紧急访问邀请/接受
+- 待完善：邮箱验证/修改端点（后端邮件未实现）、紧急访问高级状态、官方 Send 加密兼容

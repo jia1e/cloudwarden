@@ -152,25 +152,25 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
 4. 图标服务 `/icons/{host}/icon.png` 未实现；iOS 请求会得到 404，当前作为非阻塞降级处理。
 5. Cipher 的组织转移/管理员附件接口未实现；个人 cipher 的 `organizationId` 仅接受 null。
 
-## 6. 注册邮件与 Web Vault（本轮新增）
+## 6. 注册邮件与 Web Console
 
 ### 6.1 注册策略
 
 - `SIGNUPS_ALLOWED`、`SIGNUPS_DOMAINS_WHITELIST` 保持 Vaultwarden 语义。
 - `SIGNUPS_VERIFY=true` 时注册必须完成邮件验证：
   1. `send-verification-email` 发送 30 分钟 token 链接，并返回 `204`；
-  2. 链接进入 Web Vault `/#/finish-signup/?email=...&token=...&fromEmail=true`；
+  2. 链接进入 Cloudwarden Console `/#/finish-signup/?email=...&token=...&fromEmail=true`；
   3. `verification-email-clicked` 校验 token；
   4. `register/finish` 必须携带 `emailVerificationToken`，用户落库时写入 `verified_at`。
 - 邮件通过 Resend SDK 发送；`MAIL_ENABLED=true`、`RESEND_API_KEY`、`MAIL_FROM` 缺一不可。邮件发送失败返回 503，不静默放行。
 - 旧 `/identity/accounts/register`、`/api/accounts/register` 已删除。
 
-### 6.2 Web Vault
+### 6.2 Web Console
 
-- 前端代码不进入 Cloudwarden 仓库；`web/index.html` 是跟踪的占位入口。
+- 前端源码在仓库 `web/`，React + Vite + shadcn 风格；构建到 `web/dist`，不提交产物。
 - 使用 **Workers Static Assets** 托管，不使用 R2；`run_worker_first` 保留 `/api/*`、`/identity/*`、`/attachments/*`、`/icons/*`、`/notifications/*` 给 Worker。
-- 前端独立仓库 `cloudwarden_clients` 负责官方 Bitwarden 源码、Vaultwarden 兼容修改和 Cloudwarden 品牌；Cloudwarden 部署时可选下载其 release 覆盖 `web/`。
-- 不包含 Vaultwarden 管理员页面；Web Vault 产物本身只含用户端 SPA。
+- 已支持登录/2FA、注册 finish、密码/KDF、设备、API Key、Send（文本/文件）、紧急访问邀请/接受、外观和本地化。
+- 旧官方 Web Vault release 已删除，旧独立前端仓库已归档，生产不再依赖外部 Web Vault。
 
 ## 7. 验证
 
