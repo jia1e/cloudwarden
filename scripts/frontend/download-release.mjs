@@ -5,11 +5,12 @@
  *
  * 环境变量：
  *   WEB_VAULT_REPO=jia1e/cloudwarden_clients
- *   WEB_VAULT_VERSION=2026.11.0  (留空则使用 latest release)
+ *   WEB_VAULT_RELEASE_TAG=cloudwarden-web-v2026.11.1-1
+ *     （留空则使用 latest release）
  *
  * 约定 release asset:
  *   cloudwarden_web_v<version>.tar.gz
- *   解压内容为 web-vault/ 或直接为 SPA 文件。
+ *   解压内容为 web-vault/。
  */
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,19 +20,18 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 const repo = process.env.WEB_VAULT_REPO ?? "jia1e/cloudwarden_clients";
-const version = process.env.WEB_VAULT_VERSION?.trim() ?? "";
+const releaseTag = process.env.WEB_VAULT_RELEASE_TAG?.trim() ?? "";
 const headers = { Accept: "application/vnd.github+json" };
 if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
 
-const release = version
-  ? await fetch(`https://api.github.com/repos/${repo}/releases/tags/v${version}`, { headers })
+const release = releaseTag
+  ? await fetch(`https://api.github.com/repos/${repo}/releases/tags/${releaseTag}`, { headers })
   : await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers });
 if (!release.ok) throw new Error(`release lookup failed: HTTP ${release.status}`);
 const releaseJson = await release.json();
 const tag = releaseJson.tag_name;
-const assetName = `cloudwarden_web_v${String(tag).replace(/^v/u, "")}.tar.gz`;
-const asset = releaseJson.assets?.find((item) => item.name === assetName);
-if (!asset) throw new Error(`release ${tag} does not contain ${assetName}`);
+const asset = releaseJson.assets?.find((item) => /^cloudwarden_web_v.*\.tar\.gz$/u.test(item.name));
+if (!asset) throw new Error(`release ${tag} does not contain a cloudwarden_web_*.tar.gz asset`);
 
 const archive = await fetch(asset.browser_download_url, { headers });
 if (!archive.ok) throw new Error(`asset download failed: HTTP ${archive.status}`);

@@ -86,7 +86,7 @@ pnpm db:migrate:remote
 
 ```bash
 gh variable set DEPLOY_WEB_VAULT --repo jia1e/cloudwarden --body true
-gh variable set WEB_VAULT_VERSION --repo jia1e/cloudwarden --body 2026.11.0
+gh variable set WEB_VAULT_RELEASE_TAG --repo jia1e/cloudwarden --body cloudwarden-web-v2026.11.1-1
 ```
 
 CI 从 `jia1e/cloudwarden_clients` release 下载 `cloudwarden_web_v<version>.tar.gz`，解压覆盖 `web/`。独立前端仓库负责源码、Vaultwarden 兼容修改、Cloudwarden 品牌和 release。
