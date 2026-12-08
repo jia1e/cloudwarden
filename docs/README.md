@@ -11,9 +11,10 @@
 5. 关键决策：[adr/](adr/)
 6. 阶段需求与验收：[requirements/](requirements/)
 7. 后续改进计划（P0–P3，草案待审）：[improvements/](improvements/)
-8. 测试策略与 E2E：[testing/](testing/)
-9. 部署与运维：[operations/](operations/)
-10. 威胁模型：[security/threat-model.md](security/threat-model.md)
+8. Cloudwarden Console 方案：[plans/cloudwarden-console.md](plans/cloudwarden-console.md)
+9. 测试策略与 E2E：[testing/](testing/)
+10. 部署与运维：[operations/](operations/)
+11. 威胁模型：[security/threat-model.md](security/threat-model.md)
 
 ## 文档结构
 
@@ -25,6 +26,7 @@
 | `improvements/` | P0–P3 后续改进计划、API 对齐规范、验收与风险 | **审核通过后才进入编码**；字段/范围变更需记录 |
 | `testing/` | 测试策略、E2E 手册 | 随测试基础设施更新 |
 | `operations/` | 部署、回滚、备份、排障 | 随部署流程更新 |
+| `plans/` | 方案、阶段拆分与验收标准 | 方案定稿后进入实现 |
 | `security/` | 威胁模型、安全检查清单 | 随攻击面变化更新 |
 
 ## 状态
@@ -40,6 +42,7 @@
 | P1 生产安全与运维 | ✅ 代码/脚本完成（远端部署待凭据） | [improvements/P1-production-security.md](improvements/P1-production-security.md) |
 | P2 个人 Vault 体验 | ✅ 完成（邮件供应商为条件项） | [improvements/P2-personal-vault.md](improvements/P2-personal-vault.md) |
 | P3 文件与轻协作 | ✅ 完成（通知降级；Send 邮件 OTP 未实现） | [improvements/P3-files-collaboration.md](improvements/P3-files-collaboration.md) |
+| M5 Web Console | 📝 方案稿 | [plans/cloudwarden-console.md](plans/cloudwarden-console.md) |
 
 ## 写作规范
 
