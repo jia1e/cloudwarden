@@ -4,6 +4,7 @@ import {
   completeTwoFactor as completeTwoFactorRequest,
   getProfile,
   login as loginRequest,
+  recoverTwoFactor as recoverTwoFactorRequest,
   refreshToken,
   type LoginInput,
   type LoginSuccess,
@@ -28,6 +29,7 @@ type AuthContextValue = {
   pendingTwoFactor: PendingTwoFactor | null;
   login: (input: LoginInput) => Promise<boolean>;
   completeTwoFactor: (code: string, remember: boolean) => Promise<void>;
+  recoverTwoFactor: (email: string, recoveryCode: string) => Promise<void>;
   logout: () => void;
   setProfile: (profile: Profile) => void;
   refresh: () => Promise<string | null>;
@@ -158,6 +160,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [pendingTwoFactor, saveSession]
   );
 
+  const recoverTwoFactor = useCallback(
+    async (email: string, recoveryCode: string) => {
+      const success = await recoverTwoFactorRequest({ email, recoveryCode });
+      setProfileState(success.profile);
+      saveSession(fromLoginSuccess(success));
+    },
+    [saveSession]
+  );
+
   const setProfile = useCallback((next: Profile) => setProfileState(next), []);
 
   const value = useMemo<AuthContextValue>(
@@ -169,11 +180,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       pendingTwoFactor,
       login,
       completeTwoFactor,
+      recoverTwoFactor,
       logout,
       setProfile,
       refresh,
     }),
-    [status, profile, session, pendingTwoFactor, login, completeTwoFactor, logout, setProfile, refresh]
+    [status, profile, session, pendingTwoFactor, login, completeTwoFactor, recoverTwoFactor, logout, setProfile, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

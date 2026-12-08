@@ -86,7 +86,8 @@
     "verifyDescription": "确认账户邮箱。",
     "emailVerified": "邮箱已验证。",
     "emergencyAcceptDescription": "使用受邀邮箱登录后接受此紧急访问邀请。",
-    "emergencyAccepted": "紧急访问邀请已接受。"
+    "emergencyAccepted": "紧急访问邀请已接受。",
+    "recoverDescription": "输入邮箱和恢复代码以移除两步登录。"
   },
   "settings": {
     "account": "账户",
@@ -163,6 +164,8 @@
     "passwordHint": "至少 12 个字符；该密码无法找回。",
     "sendType": "Type",
     "sendFile": "File",
-    "chooseFile": "Choose a file"
+    "chooseFile": "Choose a file",
+    "inviteContact": "邀请联系人",
+    "emergencyInviteDescription": "联系人必须已有 Cloudwarden 账户；默认等待期为 7 天。"
   }
 }

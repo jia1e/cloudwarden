@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Siren } from "lucide-react";
+import { Button } from "../../../components/ui/button";
+import { Input } from "../../../components/ui/input";
+import { Label } from "../../../components/ui/label";
 import { AppShell } from "../../../components/layout/AppShell";
 import { PageHeader } from "../../../components/common/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { useAuth } from "../../../lib/auth/AuthProvider";
-import { listGranted, listTrusted, type EmergencyAccess } from "../../../lib/api/emergency";
+import { inviteEmergencyAccess, listGranted, listTrusted, type EmergencyAccess } from "../../../lib/api/emergency";
 
 export function EmergencyAccessPage() {
   const { t } = useTranslation();
@@ -13,6 +16,25 @@ export function EmergencyAccessPage() {
   const [trusted, setTrusted] = useState<EmergencyAccess[]>([]);
   const [granted, setGranted] = useState<EmergencyAccess[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function invite() {
+    if (!auth.accessToken || !email) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await inviteEmergencyAccess(auth.accessToken, { email, type: 0, waitTimeDays: 7 });
+      setEmail("");
+      const [trustedItems, grantedItems] = await Promise.all([listTrusted(auth.accessToken), listGranted(auth.accessToken)]);
+      setTrusted(trustedItems);
+      setGranted(grantedItems);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!auth.accessToken) return;
@@ -27,7 +49,19 @@ export function EmergencyAccessPage() {
   return (
     <AppShell>
       <PageHeader title={t("settings.emergencyTitle")} description={t("settings.emergencyDescription")} />
-      <p className="mb-4 text-sm text-muted-foreground">{t("settings.emergencyReadOnly")}</p>
+      <Card className="mb-6 max-w-xl">
+        <CardHeader>
+          <CardTitle>{t("settings.inviteContact")}</CardTitle>
+          <CardDescription>{t("settings.emergencyInviteDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-2">
+            <Label htmlFor="emergency-email">{t("settings.email")}</Label>
+            <Input id="emergency-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          </div>
+          <Button type="button" onClick={() => void invite()} disabled={busy || !email}>{busy ? "..." : t("settings.inviteContact")}</Button>
+        </CardContent>
+      </Card>
       {error ? <p className="mb-4 text-sm text-destructive">{error}</p> : null}
       <div className="grid gap-6 lg:grid-cols-2">
         <EmergencyList title={t("settings.trustedContacts")} items={trusted} empty={t("settings.noEmergency")} />

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { FinishSignupPage } from "../features/auth/pages/FinishSignupPage";
 import { VerifyEmailPage } from "../features/auth/pages/VerifyEmailPage";
+import { RecoverTwoFactorPage } from "../features/auth/pages/RecoverTwoFactorPage";
 import { NotFoundPage, PlaceholderPage } from "../features/public/pages/PlaceholderPage";
 import { SendsPage } from "../features/sends/pages/SendsPage";
 import { SendAccessPage } from "../features/sends/pages/SendAccessPage";
@@ -27,7 +28,7 @@ export function AppRoutes() {
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/signup-link-expired" element={<PlaceholderPage titleKey="public.expiredTitle" />} />
       <Route path="/password-hint" element={<PlaceholderPage titleKey="public.hintTitle" />} />
-      <Route path="/recover-2fa" element={<PlaceholderPage titleKey="public.recoverTitle" />} />
+      <Route path="/recover-2fa" element={<RecoverTwoFactorPage />} />
       <Route path="/recover-delete" element={<PlaceholderPage titleKey="public.recoverTitle" />} />
       <Route path="/verify-recover-delete" element={<PlaceholderPage titleKey="public.recoverTitle" />} />
       <Route path="/accept-emergency" element={<AcceptEmergencyPage />} />

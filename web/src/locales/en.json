@@ -86,7 +86,8 @@
     "verifyDescription": "Confirm the email address for your account.",
     "emailVerified": "Email verified.",
     "emergencyAcceptDescription": "Sign in with the invited email address to accept this emergency access invitation.",
-    "emergencyAccepted": "Emergency access invitation accepted."
+    "emergencyAccepted": "Emergency access invitation accepted.",
+    "recoverDescription": "Enter your email and a recovery code to remove two-step login."
   },
   "settings": {
     "account": "Account",
@@ -163,6 +164,8 @@
     "passwordHint": "At least 12 characters. This password cannot be recovered.",
     "sendType": "Type",
     "sendFile": "File",
-    "chooseFile": "Choose a file"
+    "chooseFile": "Choose a file",
+    "inviteContact": "Invite contact",
+    "emergencyInviteDescription": "The contact must already have a Cloudwarden account. The default wait time is 7 days."
   }
 }

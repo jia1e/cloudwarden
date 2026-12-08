@@ -242,3 +242,30 @@ export async function changeKdf(input: {
     },
   });
 }
+
+export async function recoverTwoFactor(input: { email: string; recoveryCode: string }): Promise<LoginSuccess> {
+  const token = await apiRequest<TokenResponse>("/api/two-factor/recover", {
+    method: "POST",
+    json: {
+      email: input.email.trim().toLowerCase(),
+      recoveryCode: input.recoveryCode,
+      deviceIdentifier: deviceId(),
+      deviceName: "Cloudwarden Web",
+      deviceType: 10,
+      client_id: "web",
+      scope: "api offline_access",
+    },
+  });
+  const profile = await fetchProfile(token.access_token);
+  return {
+    token,
+    profile,
+    kdf: {
+      kdfType: (token.Kdf ?? 0) as 0 | 1,
+      iterations: token.KdfIterations ?? 600_000,
+      memory: token.KdfMemory ?? null,
+      parallelism: token.KdfParallelism ?? null,
+    },
+    masterPasswordHash: "",
+  };
+}
