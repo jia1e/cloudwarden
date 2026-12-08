@@ -160,6 +160,9 @@
     "emergencyReadOnly": "Emergency access management in the browser is read-only in this phase. Use a Bitwarden client to create or modify contacts.",
     "verifyPassword": "Verify master password",
     "passwordVerified": "Password verified",
-    "passwordHint": "At least 12 characters. This password cannot be recovered."
+    "passwordHint": "At least 12 characters. This password cannot be recovered.",
+    "sendType": "Type",
+    "sendFile": "File",
+    "chooseFile": "Choose a file"
   }
 }

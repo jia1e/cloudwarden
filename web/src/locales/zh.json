@@ -160,6 +160,9 @@
     "emergencyReadOnly": "当前阶段的浏览器紧急访问管理为只读，请使用 Bitwarden 客户端创建或修改联系人。",
     "verifyPassword": "验证主密码",
     "passwordVerified": "主密码验证通过",
-    "passwordHint": "至少 12 个字符；该密码无法找回。"
+    "passwordHint": "至少 12 个字符；该密码无法找回。",
+    "sendType": "Type",
+    "sendFile": "File",
+    "chooseFile": "Choose a file"
   }
 }

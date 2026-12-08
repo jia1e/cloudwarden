@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
-import { createTextSend, deleteSend, listSends } from "../../../lib/api/sends";
+import { createFileSend, createTextSend, deleteSend, listSends } from "../../../lib/api/sends";
 import type { Send } from "../../../lib/api/types";
 import { ApiError } from "../../../lib/api/client";
 
@@ -23,6 +23,8 @@ export function SendsPage() {
   const [name, setName] = useState("");
   const [content, setContent] = useState("");
   const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"text" | "file">("text");
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -47,9 +49,15 @@ export function SendsPage() {
     setBusy(true);
     setError(null);
     try {
-      await createTextSend(auth.accessToken, { name, content, password: password || undefined });
+      if (mode === "file") {
+        if (!file) throw new Error(t("settings.chooseFile"));
+        await createFileSend(auth.accessToken, { name, file, password: password || undefined });
+        setFile(null);
+      } else {
+        await createTextSend(auth.accessToken, { name, content, password: password || undefined });
+        setContent("");
+      }
       setName("");
-      setContent("");
       setPassword("");
       await refresh();
     } catch (err) {
@@ -117,9 +125,23 @@ export function SendsPage() {
                 <Input id="send-name" value={name} onChange={(event) => setName(event.target.value)} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="send-content">{t("settings.sendText")}</Label>
-                <textarea id="send-content" className="min-h-28 w-full rounded-md border border-input bg-background p-3 text-sm" value={content} onChange={(event) => setContent(event.target.value)} required />
+                <Label htmlFor="send-mode">{t("settings.sendType")}</Label>
+                <select id="send-mode" className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={mode} onChange={(event) => setMode(event.target.value as "text" | "file")}>
+                  <option value="text">{t("settings.sendText")}</option>
+                  <option value="file">{t("settings.sendFile")}</option>
+                </select>
               </div>
+              {mode === "text" ? (
+                <div className="space-y-2">
+                  <Label htmlFor="send-content">{t("settings.sendText")}</Label>
+                  <textarea id="send-content" className="min-h-28 w-full rounded-md border border-input bg-background p-3 text-sm" value={content} onChange={(event) => setContent(event.target.value)} required={mode === "text"} />
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="send-file">{t("settings.sendFile")}</Label>
+                  <Input id="send-file" type="file" onChange={(event) => setFile(event.target.files?.[0] ?? null)} required={mode === "file"} />
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="send-password">{t("settings.sendPassword")}</Label>
                 <Input id="send-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
