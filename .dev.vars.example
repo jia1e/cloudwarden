@@ -26,7 +26,12 @@ PASSWORD_PEPPER=dev-only-password-pepper-change-me
 # SEND_USER_QUOTA_BYTES=1073741824
 # RATE_LIMIT_SEND_ACCESS_IP=30
 
-# P3 邮件网关（可选；默认关闭，邀请/验证端点会返回明确错误）
-# MAIL_ENABLED=false
-# MAIL_WEBHOOK_URL=
-# MAIL_FROM=
+# 邮件（Resend；生产必须配置才能注册）
+# MAIL_ENABLED=true
+# RESEND_API_KEY=re_xxx
+# MAIL_FROM=Cloudwarden <noreply@example.com>
+# MAIL_REPLY_TO=support@example.com
+# PUBLIC_URL=https://vault.example.com
+# SIGNUPS_VERIFY=true
+
+# Web Vault：静态资源由 pnpm web:vault:prepare 生成，不使用运行时变量。

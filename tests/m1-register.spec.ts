@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { postJson } from "./helpers/http";
 import { computeClientHash } from "./helpers/users";
+import { registerViaFinish } from "./helpers/register";
 
 const KDF_FIELDS = {
   kdfType: 0,
@@ -27,7 +28,7 @@ describe("POST /accounts/register", () => {
   it("registers a legacy-format user and stores an HMAC instead of the client hash", async () => {
     const email = "register-legacy@example.com";
     const body = await legacyBody(email);
-    const res = await postJson("/api/accounts/register", body);
+    const res = await registerViaFinish(body);
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({
@@ -55,7 +56,7 @@ describe("POST /accounts/register", () => {
     const hash = await computeClientHash(email, "password123", 100_000);
     const kdf = { kdfType: 0, iterations: 100_000, memory: null, parallelism: null };
 
-    const res = await postJson("/api/accounts/register", {
+    const res = await registerViaFinish({
       email,
       name: "Current User",
       masterPasswordAuthentication: { hash, salt: email, kdf },
@@ -84,15 +85,15 @@ describe("POST /accounts/register", () => {
     const body = await legacyBody(email);
     delete (body as Record<string, unknown>).masterPasswordHint;
 
-    const res = await postJson("/api/accounts/register", body);
+    const res = await registerViaFinish(body);
     expect(res.status).toBe(200);
   });
 
   it("rejects duplicate emails with 400", async () => {
     const email = "register-dup@example.com";
-    expect((await postJson("/api/accounts/register", await legacyBody(email))).status).toBe(200);
+    expect((await registerViaFinish(await legacyBody(email))).status).toBe(200);
 
-    const second = await postJson("/api/accounts/register", await legacyBody(email));
+    const second = await registerViaFinish(await legacyBody(email));
     expect(second.status).toBe(400);
     await expect(second.json()).resolves.toEqual(expect.objectContaining({ message: "Registration not allowed or user already exists" }));
   });
@@ -101,7 +102,7 @@ describe("POST /accounts/register", () => {
     const email = "register-salt@example.com";
     const kdf = { kdfType: 0, iterations: 100_000, memory: null, parallelism: null };
 
-    const res = await postJson("/api/accounts/register", {
+    const res = await registerViaFinish({
       email,
       masterPasswordAuthentication: {
         hash: await computeClientHash(email, "password123", 100_000),
@@ -122,7 +123,7 @@ describe("POST /accounts/register", () => {
       kdfIterations: 1,
     };
 
-    const res = await postJson("/api/accounts/register", body);
+    const res = await registerViaFinish(body);
     expect(res.status).toBe(400);
     await expect(res.json()).resolves.toMatchObject({ message: "Invalid KDF iterations" });
   });
@@ -131,13 +132,14 @@ describe("POST /accounts/register", () => {
     const email = "register-name@example.com";
     const body = { ...(await legacyBody(email)), name: "x".repeat(51) };
 
-    const res = await postJson("/api/accounts/register", body);
+    const res = await registerViaFinish(body);
     expect(res.status).toBe(400);
   });
 
-  it("accepts the /identity/accounts/register alias", async () => {
+  it("removes the non-Vaultwarden registration aliases", async () => {
     const email = "register-alias@example.com";
-    const res = await postJson("/identity/accounts/register", await legacyBody(email));
-    expect(res.status).toBe(200);
+    const body = await legacyBody(email);
+    expect((await postJson("/identity/accounts/register", body)).status).toBe(404);
+    expect((await postJson("/api/accounts/register", body)).status).toBe(404);
   });
 });

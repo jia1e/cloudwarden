@@ -18,6 +18,8 @@
     "e2e": "bash scripts/e2e/run.sh",
     "e2e:crud": "bash scripts/e2e/vault-crud.sh",
     "e2e:2fa": "bash scripts/e2e/2fa.sh",
+    "web:vault:prepare": "node scripts/web-vault/prepare.mjs",
+    "predeploy": "node scripts/web-vault/prepare.mjs",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "db:migrate:local": "wrangler d1 migrations apply cloudwarden-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply cloudwarden-db --remote",
@@ -28,6 +30,7 @@
   },
   "dependencies": {
     "hono": "^4.13.23",
+    "resend": "^6.42.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -33,7 +33,9 @@ pnpm wrangler d1 create cloudwarden-db
 pnpm wrangler r2 bucket create cloudwarden-attachments
 ```
 
-`wrangler.jsonc` 已声明 binding `ATTACHMENTS`；本地会由 Miniflare 模拟。若不需要附件，可删除该 binding 并在 config 中关闭相关能力。
+`wrangler.jsonc` 已声明 `ATTACHMENTS` binding；本地会由 Miniflare 模拟。若不需要附件，可删除该 binding 并关闭相关能力。
+
+Web Vault 使用 Workers Static Assets，不占用 R2；无需创建 `cloudwarden-web-vault`。
 
 ### 2.3 配置 secrets
 
@@ -42,9 +44,21 @@ openssl rand -hex 32   # JWT_SECRET
 openssl rand -hex 32   # PASSWORD_PEPPER
 pnpm wrangler secret put JWT_SECRET
 pnpm wrangler secret put PASSWORD_PEPPER
+# 注册邮件（Resend）
+pnpm wrangler secret put RESEND_API_KEY
 ```
 
 可选轮换密钥：`JWT_SECRET_PREVIOUS`、`PASSWORD_PEPPER_PREVIOUS`（见第 7 节）。
+
+注册相关 vars：
+
+- `SIGNUPS_ALLOWED`：注册总开关。
+- `SIGNUPS_DOMAINS_WHITELIST`：域名白名单；非空时覆盖总开关。
+- `SIGNUPS_VERIFY=true`：要求邮箱验证；此时必须配置 `MAIL_ENABLED=true`、`RESEND_API_KEY`、`MAIL_FROM`。
+- `MAIL_FROM`：已在 Resend 验证的发件人（例如 `Cloudwarden <noreply@example.com>`）。
+- `MAIL_REPLY_TO`：可选回复地址。
+- `PUBLIC_URL`：邮件链接使用的站点根 URL，必须与 Worker 对外域名一致。
+- Web Vault：`web-vault-dist/` 由 `pnpm web:vault:prepare` 生成，`pnpm deploy` 前自动执行。
 
 本地开发复制 `.dev.vars.example` 为 `.dev.vars` 并填入相同的键（值可不同）。
 
@@ -66,7 +80,17 @@ pnpm db:migrate:remote
 
 确认输出包含全部 migration 且状态为 success。
 
-### 2.5 部署
+### 2.5 准备 Web Vault（可选，deploy 会自动执行）
+
+前端代码不进入仓库。`scripts/web-vault/prepare.mjs` 下载 Vaultwarden 官方 patch 并发布的对应版本 Web Vault，校验 SHA256，去掉 source map，生成 `web-vault-dist/`：
+
+```bash
+WEB_VAULT_VERSION=2026.11.0 pnpm web:vault:prepare
+```
+
+`wrangler.jsonc` 的 `assets.directory` 指向该目录；`pnpm run deploy` 的 `predeploy` 会自动执行。
+
+### 2.6 部署
 
 ```bash
 pnpm deploy
@@ -74,7 +98,7 @@ pnpm deploy
 
 记录输出的 Worker URL；若使用自定义域名，先在 Cloudflare Dashboard 绑定并等待证书生效。
 
-### 2.6 冒烟
+### 2.7 冒烟
 
 ```bash
 curl -s https://<domain>/api/config | head
@@ -175,7 +199,9 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 | Worker | `cloudwarden-prod`（`wrangler.jsonc` 已使用该名称） |
 | URL | https://cloudwarden-prod.jia1e.workers.dev |
 | D1 | 复用空的 `cloudwarden-db`（`c22a1c05-82ba-49f8-9db0-56061ebcb3e6`），已应用 0001–0006 |
-| Secrets | `JWT_SECRET`、`PASSWORD_PEPPER` 已配置；备份在 `~/cloudwarden-deploy-secrets-20261208-042125.env`（chmod 600） |
+| Secrets | `JWT_SECRET`、`PASSWORD_PEPPER`、`RESEND_API_KEY` 已配置；JWT/pepper 备份在 `~/cloudwarden-deploy-secrets-20261208-042125.env`（chmod 600） |
+| 注册 | `SIGNUPS_VERIFY=true`，Resend 邮件验证；旧注册别名已删除 |
+| Web Vault | Workers Static Assets，版本 `2026.11.0`；`web-vault-dist/` 约 95 MiB，source map 已排除 |
 | 冒烟 | `/api/config`、`/api/version`、注册、CLI 登录、`bw sync`、R2 附件上传/下载通过 |
 | R2 | 已启用；`cloudwarden-attachments` 已创建并绑定，附件上传/下载冒烟通过 |
 

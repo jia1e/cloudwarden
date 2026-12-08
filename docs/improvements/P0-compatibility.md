@@ -85,7 +85,7 @@ CREATE TABLE user_signature_key_pairs (
 | `POST /api/accounts/prelogin` | 新增；返回 lowercase `kdf*`/`kdfSettings`/`salt`，不返回 `Object` |
 | `POST /identity/accounts/prelogin` | 同步上述结构 |
 | `POST /identity/connect/token` | 补 `AccountKeys`；移除 `ResetMasterPassword`；JWT 补 `devicetype`；`iss` 使用 origin\|login |
-| `POST /api/accounts/register`、`/identity/accounts/register` | 支持 v2 `accountKeys`；删除根 `/accounts/register` 别名 |
+| `POST /identity/accounts/register/finish` | 支持 v2 `accountKeys`；删除旧 `/api/accounts/register` 与 `/identity/accounts/register` 别名 |
 | `GET /api/accounts/profile` | 改 lowercase 字段；补 `accountKeys/_status/avatarColor/organizationsNew` |
 | `PUT/POST /api/accounts/profile` | 返回同一 lowercase profile |
 | `GET /api/accounts/keys` | 新增 |

@@ -36,7 +36,6 @@ app.use(
   })
 );
 
-app.get("/", (c) => c.json({ service: "cloudwarden", status: "ok" }));
 app.get("/alive", (c) => c.json({ status: "ok" }));
 
 app.get("/notifications/hub", notificationsUnavailable);

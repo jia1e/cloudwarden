@@ -40,12 +40,13 @@ describe("registration verification flow (iOS 2026.11+)", () => {
     await expect(res.json()).resolves.toMatchObject({ object: "register" });
 
     const row = await env.DB.prepare(
-      "SELECT name, key, private_key, public_key FROM users WHERE email = ?"
+      "SELECT name, key, private_key, public_key, verified_at FROM users WHERE email = ?"
     )
       .bind(email)
       .first<Record<string, unknown>>();
     expect(row?.name).toBe("iOS User");
     expect(row?.key).toBe("ios-key");
+    expect(row?.verified_at).not.toBeNull();
   });
 
   it("rejects an invalid verification token", async () => {
@@ -107,18 +108,15 @@ describe("registration verification flow (iOS 2026.11+)", () => {
     expect(row).toMatchObject({ key: "ios-key", private_key: "ios-private", public_key: "ios-public" });
   });
 
-  it("keeps the legacy /api/accounts/register path working", async () => {
-    const email = "legacy-ios@example.com";
+  it("requires an email verification token", async () => {
+    const email = "no-verification-token@example.com";
     const hash = await computeClientHash(email, "password123", 100_000);
-    const res = await postJson("/api/accounts/register", {
+    const res = await postJson("/identity/accounts/register/finish", {
       email,
-      name: "Legacy",
-      masterPasswordHash: hash,
-      key: "legacy-key",
-      privateKey: "legacy-private",
-      publicKey: "legacy-public",
-      ...KDF,
+      name: "No Token",
+      masterPasswordAuthentication: { hash, salt: email, kdf: KDF },
+      masterPasswordUnlock: { key: "no-token-key", salt: email, kdf: KDF },
     });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(400);
   });
 });

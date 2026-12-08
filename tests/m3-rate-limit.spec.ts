@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { postJson } from "./helpers/http";
 import { deleteRateLimits, loginWithHeaders, uniqueEmail } from "./helpers/m3";
 import { computeClientHash } from "./helpers/users";
+import { registerViaFinish } from "./helpers/register";
 
 beforeEach(async () => {
   // 测试文件共享 D1 存储，逐用例清空限流计数以保证确定性。
@@ -125,14 +126,16 @@ describe("注册限流", () => {
 
     for (let i = 0; i < 5; i += 1) {
       const email = uniqueEmail(`rate-register-${i}`);
-      const res = await postJson("/api/accounts/register", await registerBody(email), headers);
+      const res = await registerViaFinish(await registerBody(email), {
+        headers,
+        sendHeaders: ipHeaders(`198.51.100.30-send-${i}`),
+      });
       expect(res.status).toBe(200);
     }
 
-    const blocked = await postJson(
-      "/api/accounts/register",
+    const blocked = await registerViaFinish(
       await registerBody(uniqueEmail("rate-register-blocked")),
-      headers
+      { headers, sendHeaders: ipHeaders("198.51.100.30-send-blocked") }
     );
     expect(blocked.status).toBe(429);
     const retryAfter = blocked.headers.get("Retry-After");
@@ -141,10 +144,9 @@ describe("注册限流", () => {
     expect(Number(retryAfter)).toBeLessThanOrEqual(3600);
     await expect(blocked.json()).resolves.toMatchObject({ message: "Too many requests" });
 
-    const otherIp = await postJson(
-      "/api/accounts/register",
+    const otherIp = await registerViaFinish(
       await registerBody(uniqueEmail("rate-register-other")),
-      ipHeaders("198.51.100.31")
+      { headers: ipHeaders("198.51.100.31"), sendHeaders: ipHeaders("198.51.100.31-send") }
     );
     expect(otherIp.status).toBe(200);
   });

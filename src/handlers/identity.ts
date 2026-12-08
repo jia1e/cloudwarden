@@ -4,7 +4,11 @@ import type { AppEnv } from "../env";
 import { ApiError } from "../lib/errors";
 import { hashPasswordForStorage, hmacSha256 } from "../lib/crypto";
 import { signAccessToken, verifyAccessToken } from "../lib/jwt";
-import { isSignupAllowed } from "../lib/config";
+import { isSignupAllowed, isSignupVerificationRequired } from "../lib/config";
+import {
+  isMailEnabled,
+  sendRegistrationVerificationEmail,
+} from "../services/email";
 import { buildTokenResponse } from "../lib/token-response";
 import { parseJson } from "../lib/validation";
 import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
@@ -709,8 +713,21 @@ export async function sendRegisterVerificationEmail(c: Context<AppEnv>): Promise
     `${new URL(c.req.url).origin}|register`
   );
 
-  // 未配置邮件时，Vaultwarden 直接把 token 返回给客户端；客户端随后调用
-  // /identity/accounts/register/finish。配置邮件后应改为 204 + 邮件发送。
+  if (isMailEnabled(c.env) && isSignupVerificationRequired(c.env)) {
+    await sendRegistrationVerificationEmail(
+      c.env,
+      new URL(c.req.url).origin,
+      email,
+      token
+    );
+    return c.body(null, 204);
+  }
+
+  if (isSignupVerificationRequired(c.env) && !isMailEnabled(c.env)) {
+    throw new ApiError(503, "注册要求邮件验证，但邮件服务未配置");
+  }
+
+  // 与 Vaultwarden 一致：未配置邮件或未要求验证时直接返回 token。
   const accept = c.req.header("Accept") ?? "";
   if (accept.includes("application/json")) {
     return c.json(token);
@@ -730,7 +747,7 @@ export async function registerVerificationEmailClicked(c: Context<AppEnv>): Prom
   if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
     throw ApiError.badRequest("Expired link. Please restart registration or try logging in. You may already have an account");
   }
-  return c.json({});
+  return c.body(null, 200);
 }
 
 export async function register(c: Context<AppEnv>): Promise<Response> {
@@ -751,16 +768,17 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
     "emailVerificationToken",
     "email_verification_token"
   );
-  if (verificationToken !== undefined) {
-    const claims = await verifyAccessToken(verificationToken, c.env.JWT_SECRET);
-    if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
-      throw ApiError.badRequest(
-        "Expired link. Please restart registration or try logging in. You may already have an account"
-      );
-    }
-    if (!name && typeof claims.name === "string") {
-      name = claims.name;
-    }
+  if (!verificationToken) {
+    throw ApiError.badRequest("Registration is missing required parameters");
+  }
+  const claims = await verifyAccessToken(verificationToken, c.env.JWT_SECRET);
+  if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
+    throw ApiError.badRequest(
+      "Expired link. Please restart registration or try logging in. You may already have an account"
+    );
+  }
+  if (!name && typeof claims.name === "string") {
+    name = claims.name;
   }
   if (name.length > 50) {
     throw ApiError.badRequest("Name must be 50 characters or less");
@@ -822,6 +840,7 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
       securityVersion: fields.securityVersion,
       keyId: fields.keyId,
       signatureKeyPair: fields.signatureKeyPair,
+      verifiedAt: claims.verified === true ? new Date().toISOString() : null,
     });
   } catch (error) {
     if (error instanceof Error && /UNIQUE constraint failed/iu.test(error.message)) {

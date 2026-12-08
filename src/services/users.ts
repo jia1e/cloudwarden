@@ -52,6 +52,7 @@ export interface NewUserInput {
   keyId?: string | null;
   v2UpgradeToken?: string | null;
   signatureKeyPair?: NewSignatureKeyPairInput | null;
+  verifiedAt?: string | null;
 }
 
 export async function insertUser(db: D1Database, input: NewUserInput): Promise<UserRecord> {
@@ -69,7 +70,7 @@ export async function insertUser(db: D1Database, input: NewUserInput): Promise<U
         signed_public_key, security_state, security_version, key_id, v2_upgrade_token,
         enabled, verified_at, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL,
-        ?, ?, ?, ?, ?, 1, NULL, ?, ?)`
+        ?, ?, ?, ?, ?, 1, ?, ?, ?)`
     )
     .bind(
       uuid,
@@ -90,6 +91,7 @@ export async function insertUser(db: D1Database, input: NewUserInput): Promise<U
       input.securityVersion ?? null,
       input.keyId ?? null,
       input.v2UpgradeToken ?? null,
+      input.verifiedAt ?? null,
       now,
       now
     )

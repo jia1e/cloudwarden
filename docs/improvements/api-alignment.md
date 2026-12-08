@@ -45,8 +45,7 @@
 | POST | `/api/accounts/prelogin` | 新增（与 identity 版本等价） |
 | POST | `/identity/accounts/prelogin` | 保留 |
 | POST | `/identity/connect/token` | 保留 |
-| POST | `/api/accounts/register` | 保留 |
-| POST | `/identity/accounts/register` | 保留 |
+| POST | `/identity/accounts/register/finish` | 保留（唯一注册入口） |
 | GET/PUT/POST | `/api/accounts/profile` | 保留 |
 | GET | `/api/accounts/keys` | 新增 |
 | POST | `/api/accounts/keys` | 新增 |
@@ -496,7 +495,7 @@ P0 一次性切换意味着：
 
 1. 现有 `protocol.md` 的 PascalCase/自定义字段全部重写。
 2. M1–M4 测试中的响应断言改为 Vaultwarden 字段；新增 golden fixtures。
-3. E2E 脚本改走 `/api/accounts/register` 与 `/api/accounts/prelogin`，不再依赖根别名。
+3. E2E 脚本改走 `/identity/accounts/register/send-verification-email` + `/identity/accounts/register/finish`。
 4. CLI E2E 必须继续通过；Desktop/Extension/Mobile 冒烟结果纳入 P0 门禁。
 5. 不保留旧字段的“兼容开关”；如需灰度，只能通过部署版本切换，不能在同一个响应中双写。
 

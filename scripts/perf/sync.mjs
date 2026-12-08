@@ -25,10 +25,20 @@ const ITERATIONS_KDF = 600_000;
 
 async function register() {
   const account = await createAccount(EMAIL, PASSWORD, ITERATIONS_KDF);
-  const res = await fetch(`${BASE_URL}/api/accounts/register`, {
+  const send = await fetch(`${BASE_URL}/identity/accounts/register/send-verification-email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ email: EMAIL, name: "Perf" }),
+  });
+  if (send.status === 204) {
+    throw new Error("注册要求邮件验证；性能脚本需在 MAIL_ENABLED=false 的本地环境运行");
+  }
+  if (!send.ok) throw new Error(`send verification failed ${send.status}: ${await send.text()}`);
+  const verificationToken = await send.json();
+  const res = await fetch(`${BASE_URL}/identity/accounts/register/finish`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(account),
+    body: JSON.stringify({ ...account, emailVerificationToken: verificationToken }),
   });
   if (!res.ok && res.status !== 409) {
     throw new Error(`register failed ${res.status}: ${await res.text()}`);

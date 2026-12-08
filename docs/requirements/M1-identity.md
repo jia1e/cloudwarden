@@ -16,7 +16,7 @@
 
 - `POST /identity/accounts/prelogin`
 - `POST /identity/connect/token`（`password`、`refresh_token`）
-- `POST /accounts/register`（含 `/identity/accounts/register`、`/api/accounts/register` 别名）
+- `POST /identity/accounts/register/finish`（Vaultwarden 正式入口；旧 `/identity/accounts/register` 与 `/api/accounts/register` 已删除）
 - `GET/PUT/POST /api/accounts/profile`
 - `GET /api/accounts/revision-date`
 - `GET /api/devices/knowndevice`

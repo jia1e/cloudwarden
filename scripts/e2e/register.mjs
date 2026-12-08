@@ -16,6 +16,8 @@ function parseArgs(argv) {
       options.url = argv[++i];
     } else if (arg === "--iterations") {
       options.iterations = Number.parseInt(argv[++i], 10);
+    } else if (arg === "--verification-token") {
+      options.verificationToken = argv[++i];
     } else {
       positional.push(arg);
     }
@@ -37,10 +39,32 @@ if (!Number.isInteger(options.iterations) || options.iterations < 100_000) {
 }
 
 const account = await createAccount(email, password, options.iterations);
-const response = await fetch(`${options.url.replace(/\/$/u, "")}/api/accounts/register`, {
+const base = options.url.replace(/\/$/u, "");
+let verificationToken = options.verificationToken;
+if (!verificationToken) {
+  const send = await fetch(`${base}/identity/accounts/register/send-verification-email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ email, name: "" }),
+  });
+  if (send.status === 204) {
+    console.error("注册要求邮件验证：请从邮件链接取出 token 后通过 --verification-token 传入");
+    process.exit(2);
+  }
+  if (!send.ok) {
+    console.error(`发送验证邮件失败 HTTP ${send.status}: ${await send.text()}`);
+    process.exit(1);
+  }
+  verificationToken = await send.json();
+  if (typeof verificationToken !== "string") {
+    console.error("send-verification-email 未返回 token（邮件验证已开启）");
+    process.exit(2);
+  }
+}
+const response = await fetch(`${base}/identity/accounts/register/finish`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(account),
+  body: JSON.stringify({ ...account, emailVerificationToken: verificationToken }),
 });
 
 const text = await response.text();

@@ -42,8 +42,8 @@ PUT  /api/ciphers/{id}                               200
 | `POST /identity/accounts/register/finish` | 已实现 | 已实现 | 注册主体路径 |
 | `POST /identity/accounts/register/send-verification-email` | 已实现 | 已实现 | 未配置邮件时直接返回 token（Vaultwarden 同分支） |
 | `POST /identity/accounts/register/verification-email-clicked` | 已实现 | 已实现 | 校验 token/email |
-| `/identity/accounts/register` | 额外保留 | 无 | 旧版客户端/现有 E2E 使用；非 Vaultwarden 路由，后续应删除 |
-| `/api/accounts/register` | 额外保留 | 无 | 同上；现有自动化注册脚本使用 |
+| `/identity/accounts/register` | 已删除 | 无 | 2026-12-08 删除旧入口 |
+| `/api/accounts/register` | 已删除 | 无 | 2026-12-08 删除旧入口 |
 
 注册请求字段已按 Vaultwarden 支持：
 
@@ -146,13 +146,33 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
 
 ## 5. 仍存在的差异（明确不伪装为已对齐）
 
-1. `/identity/accounts/register` 和 `/api/accounts/register` 是历史入口，Vaultwarden 不暴露；现有自动化注册仍使用，标记为后续删除项。
+1. `/identity/accounts/register` 和 `/api/accounts/register` 已删除；注册只保留 Vaultwarden 的 `send-verification-email` / `verification-email-clicked` / `finish`。
 2. 未实现邮件服务，因此邮箱验证、邮箱 2FA、找回密码邮件、Emergency Access 邮件邀请均返回明确 501/错误，而不是 Vaultwarden 的邮件成功路径。
 3. 组织/集合/SSO/通知 WebSocket 不在 P0–P3 个人 Vault 范围；组织相关响应字段为个人 vault 的空值。
 4. 图标服务 `/icons/{host}/icon.png` 未实现；iOS 请求会得到 404，当前作为非阻塞降级处理。
 5. Cipher 的组织转移/管理员附件接口未实现；个人 cipher 的 `organizationId` 仅接受 null。
 
-## 6. 验证
+## 6. 注册邮件与 Web Vault（本轮新增）
+
+### 6.1 注册策略
+
+- `SIGNUPS_ALLOWED`、`SIGNUPS_DOMAINS_WHITELIST` 保持 Vaultwarden 语义。
+- `SIGNUPS_VERIFY=true` 时注册必须完成邮件验证：
+  1. `send-verification-email` 发送 30 分钟 token 链接，并返回 `204`；
+  2. 链接进入 Web Vault `/#/finish-signup/?email=...&token=...&fromEmail=true`；
+  3. `verification-email-clicked` 校验 token；
+  4. `register/finish` 必须携带 `emailVerificationToken`，用户落库时写入 `verified_at`。
+- 邮件通过 Resend SDK 发送；`MAIL_ENABLED=true`、`RESEND_API_KEY`、`MAIL_FROM` 缺一不可。邮件发送失败返回 503，不静默放行。
+- 旧 `/identity/accounts/register`、`/api/accounts/register` 已删除。
+
+### 6.2 Web Vault
+
+- 前端代码不进入仓库；`scripts/web-vault/prepare.mjs` 按版本下载 Vaultwarden 官方 patch 产物，校验 SHA256，去除 source map，生成 `web-vault-dist/`。
+- 使用 **Workers Static Assets** 托管，不使用 R2；`run_worker_first` 保留 `/api/*`、`/identity/*`、`/attachments/*`、`/icons/*`、`/notifications/*` 给 Worker。
+- 为降低部署体积，默认仅保留 `en/en_GB/en_IN/zh_CN/zh_TW` 语言包；`WEB_VAULT_ALL_LOCALES=true` 可保留全部。
+- 不包含 Vaultwarden 管理员页面；Web Vault 产物本身只含用户端 SPA。
+
+## 7. 验证
 
 - 本轮全量测试：见提交时输出；新增/更新覆盖：
   - iOS 注册 `userAsymmetricKeys`/`userSymmetricKey`
@@ -162,9 +182,10 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
   - 仅 multipart `data` 的附件/Sends 上传
 - 生产日志已确认附件元数据创建、文件上传、cipher PUT 均为 200；若 iOS 仍报错，需要客户端错误详情（错误文本/分享日志）才能区分响应解码与本地解密。
 
-## 7. 相关提交
+## 8. 相关提交
 
 - `560e605` iOS 注册三段流程
+- 邮件验证（Resend）与 Web Vault（Workers Static Assets + `prepare.mjs`）
 - `b72e084` 认证哈希别名
 - `0a0b9ab` iOS 注册密钥字段 / SDK prelogin
 - 本轮提交：附件/PUT 对齐（见 git log）

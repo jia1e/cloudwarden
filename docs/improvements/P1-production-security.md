@@ -60,7 +60,7 @@ P1 不新增面向客户端的业务功能（除 `/api/config.settings.disableUs
 
 ### 4.1 API 行为（与 Vaultwarden 对齐）
 
-- `POST /api/accounts/register` / `/identity/accounts/register` 在关闭注册时返回 **400**，错误消息为 Vaultwarden 同义文案（如 `Registration not allowed or user already exists`），使用完整 ErrorModel。
+- `POST /identity/accounts/register/finish` 在关闭注册时返回 **400**，错误消息为 Vaultwarden 同义文案（如 `Registration not allowed or user already exists`），使用完整 ErrorModel。
 - `/api/config` 的 `settings.disableUserRegistration` 必须反映当前开关。
 - 已存在用户再次注册仍返回同一错误（不泄露用户是否存在，Vaultwarden 行为）。
 - 域名白名单：email 域名必须匹配；空配置不限制；`*` 允许全部。

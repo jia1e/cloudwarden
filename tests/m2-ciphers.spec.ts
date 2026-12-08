@@ -245,7 +245,7 @@ describe("ciphers 更新", () => {
       `/api/ciphers/${created.id}`,
       {
         name: "enc-conflict-v2",
-        lastKnownRevisionDate: new Date(Date.parse(created.revisionDate) - 5000).toISOString(),
+        lastKnownRevisionDate: new Date(Date.parse(String(created.revisionDate)) - 5000).toISOString(),
       },
       token
     );

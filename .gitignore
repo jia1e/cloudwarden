@@ -10,3 +10,8 @@ coverage/
 
 .DS_Store
 *.log
+
+# Generated Web Vault assets (prepare from upstream at deploy time)
+web-vault-dist/*
+!web-vault-dist/.gitkeep
+.cache/

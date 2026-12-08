@@ -104,7 +104,7 @@ _待补充：TOTP 启用、CLI `--method 0` 登录、恢复码、限流。_
 ### 关键变更
 
 - P0 将 API 从自定义 PascalCase 硬切换为 Vaultwarden lowercase/camelCase；`cipherDetails`、完整 ErrorModel、6 位微秒日期、v2 `AccountKeys/userDecryption` 已生效。
-- P0 路由规范化：新增 `/api/accounts/prelogin`，删除根 `/accounts/register` 别名；注册走 `/api/accounts/register` 与 `/identity/accounts/register`。
+- P0 路由规范化：新增 `/api/accounts/prelogin`；注册只走 Vaultwarden 的 `/identity/accounts/register/finish`（旧别名已于 2026-12-08 删除）。
 - P3 附件/文件使用 R2；本地 Miniflare 模拟，生产需 `wrangler r2 bucket create cloudwarden-attachments`。
 - 2FA E2E 增加 CLI state 写入重试（最多 3 次，使用下一 TOTP 时间步）。
 

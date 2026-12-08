@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { getKnownDevice } from "../handlers/devices";
 import { getConfig } from "../handlers/config";
-import { prelogin, register } from "../handlers/identity";
+import { prelogin } from "../handlers/identity";
 import { SERVER_VERSION } from "../lib/version";
 import { accountRoutes } from "./account";
 import { accountSecurityRoutes } from "./account-security";
@@ -21,7 +21,6 @@ apiRoutes.get("/alive", (c) => c.json({ status: "ok" }));
 apiRoutes.get("/version", (c) => c.json(SERVER_VERSION));
 apiRoutes.get("/now", (c) => c.json(new Date().toISOString()));
 apiRoutes.get("/devices/knowndevice", getKnownDevice);
-apiRoutes.post("/accounts/register", register);
 apiRoutes.post("/accounts/prelogin", prelogin);
 
 // 受保护端点（各路由自行挂载 authMiddleware，避免通配中间件影响公开端点）

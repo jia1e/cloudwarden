@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { get, login, postJson, readTokenPayload } from "./helpers/http";
 import { computeClientHash, createTestUser } from "./helpers/users";
+import { registerViaFinish } from "./helpers/register";
 import { authHeader, createCipher, createFolder, readJson, signInAs } from "./helpers/vault";
 
 const KDF = { kdfType: 0, iterations: 100_000, memory: null, parallelism: null };
@@ -115,7 +116,7 @@ describe("P0 contract: Vaultwarden-compatible responses", () => {
   it("v2 registration stores accountKeys and keys endpoint returns them", async () => {
     const email = "p0-v2@example.com";
     const hash = await computeClientHash(email, "password123", 100_000);
-    const res = await postJson("/api/accounts/register", {
+    const res = await registerViaFinish({
       email,
       name: "V2 User",
       masterPasswordAuthentication: { hash, salt: email, kdf: KDF },

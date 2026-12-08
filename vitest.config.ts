@@ -20,6 +20,9 @@ export default defineConfig({
           ATTACHMENT_USER_QUOTA_BYTES: "1572864",
           SEND_MAX_BYTES: "5242880",
           SEND_USER_QUOTA_BYTES: "1572864",
+          // 自动化测试不调用真实 Resend；send-verification-email 直接返回 token。
+          MAIL_ENABLED: "false",
+          SIGNUPS_VERIFY: "false",
         },
       },
     }),

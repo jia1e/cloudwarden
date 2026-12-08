@@ -37,6 +37,15 @@ export function isSignupAllowed(env: Env, email: string): boolean {
   return !isRegistrationDisabled(env) && isSignupDomainAllowed(env, email);
 }
 
+/** 是否要求注册邮箱验证；生产配置为 true 时邮件发送失败会直接报错。 */
+export function isSignupVerificationRequired(env: Env): boolean {
+  const raw = envString(env, "SIGNUPS_VERIFY");
+  if (raw === undefined || raw.trim() === "") {
+    return false;
+  }
+  return ["true", "1", "yes", "on"].includes(raw.trim().toLowerCase());
+}
+
 /** CORS 白名单；空配置/`*` 表示允许所有 Origin。 */
 export function isOriginAllowed(env: Env, origin: string | undefined): boolean {
   const raw = envString(env, "CORS_ALLOWED_ORIGINS");
