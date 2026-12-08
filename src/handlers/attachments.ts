@@ -94,16 +94,40 @@ async function cipherJson(c: Context<AppEnv>, cipher: CipherRow): Promise<Record
   return toCipherJson(cipher, attachments);
 }
 
-/** 解析 multipart：字段名固定为 `data`（文件）与 `key`（v2 忽略 key）。 */
+/** 解析 multipart：兼容 `data`/`file`/`attachment` 字段名与 octet-stream。 */
 async function readMultipart(c: Context<AppEnv>): Promise<{ file: File; key: string | null }> {
+  const contentType = c.req.header("Content-Type") ?? "";
+  if (contentType.toLowerCase().includes("application/octet-stream")) {
+    const bytes = await c.req.arrayBuffer();
+    if (bytes.byteLength === 0) {
+      throw ApiError.badRequest("No file provided");
+    }
+    return {
+      file: new File([bytes], "attachment", { type: "application/octet-stream" }),
+      key: c.req.query("key") ?? null,
+    };
+  }
+
   let body: Record<string, string | File>;
   try {
     body = (await c.req.parseBody()) as Record<string, string | File>;
   } catch {
     throw ApiError.badRequest("Invalid multipart body");
   }
-  const file = body.data;
-  if (!(file instanceof File)) {
+
+  const preferred = body.data;
+  const file =
+    preferred instanceof File
+      ? preferred
+      : Object.values(body).find((value): value is File => value instanceof File);
+  if (!file) {
+    console.warn(
+      "[cloudwarden] attachment upload has no file; fields=%s types=%s",
+      Object.keys(body).join(","),
+      Object.values(body)
+        .map((value) => (value instanceof File ? "File" : typeof value))
+        .join(",")
+    );
     throw ApiError.badRequest("No file provided");
   }
   const key = typeof body.key === "string" && body.key.length > 0 ? body.key : null;

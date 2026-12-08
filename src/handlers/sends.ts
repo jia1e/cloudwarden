@@ -360,8 +360,19 @@ export async function uploadSendFile(c: Context<AppEnv>): Promise<Response> {
   } catch {
     throw ApiError.badRequest("Invalid multipart body");
   }
-  const file = body.data;
+  const preferred = body.data;
+  const file =
+    preferred instanceof File
+      ? preferred
+      : Object.values(body).find((value): value is File => value instanceof File);
   if (!(file instanceof File)) {
+    console.warn(
+      "[cloudwarden] send upload has no file; fields=%s types=%s",
+      Object.keys(body).join(","),
+      Object.values(body)
+        .map((value) => (value instanceof File ? "File" : typeof value))
+        .join(",")
+    );
     throw ApiError.badRequest("Send file name does not match or is not provided.");
   }
 

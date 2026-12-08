@@ -357,3 +357,25 @@ describe("P3 attachments", () => {
     expect(await findAttachmentForCipher(env.DB, cipherId, attachmentId)).toBeNull();
   });
 });
+
+describe("P3 attachment upload field compatibility", () => {
+  it("accepts a multipart field named file in addition to data", async () => {
+    const account = await createTestUser({ email: "p3-att-file-field@example.com" });
+    const token = await signInAs(account, "p3-att-file-field-device");
+    const cipherId = await createTestCipher(token, "p3-file-field");
+
+    const createRes = await request(`/api/ciphers/${cipherId}/attachment/v2`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader(token) },
+      body: JSON.stringify({ key: "enc-key", fileName: "file-field.txt", fileSize: 5 }),
+    });
+    const created = await readJson(createRes);
+    const attachmentId = String(created.attachmentId);
+    const upload = await multipart(
+      `/api/ciphers/${cipherId}/attachment/${attachmentId}`,
+      token,
+      { file: new File([new TextEncoder().encode("hello")], "file-field.txt") }
+    );
+    expect(upload.status).toBe(200);
+  });
+});
