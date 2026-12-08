@@ -8,6 +8,7 @@ import {
   attachmentsJsonForCipher,
   deleteAttachmentsForCipher,
   deleteAttachmentsForUser,
+  updateAttachmentMetadata,
 } from "../services/attachments";
 import {
   deleteCipherRow,
@@ -59,6 +60,13 @@ const cipherFieldShape = {
   reprompt: flagSchema.optional(),
   key: z.string().nullable().optional(),
   lastKnownRevisionDate: z.string().nullable().optional(),
+  attachments2: z
+    .record(
+      z.string().min(1),
+      z.object({ fileName: z.string().min(1), key: z.string().min(1) }).passthrough()
+    )
+    .nullable()
+    .optional(),
 };
 
 const createCipherSchema = z
@@ -134,10 +142,11 @@ function assertRevisionMatches(body: UpdateCipherBody, existing: CipherRow): voi
   }
   const parsed = Date.parse(lastKnown);
   if (Number.isNaN(parsed)) {
-    throw ApiError.badRequest("Invalid lastKnownRevisionDate");
+    // Vaultwarden 仅记录告警，不因无法解析的日期拒绝保存。
+    return;
   }
   const current = Date.parse(existing.updated_at);
-  if (!Number.isNaN(current) && parsed < current) {
+  if (!Number.isNaN(current) && current - parsed > 1000) {
     throw ApiError.badRequest("The client copy of this cipher is out of date. Resync the client and try again.");
   }
 }
@@ -247,6 +256,15 @@ export async function updateCipher(c: Context<AppEnv>): Promise<Response> {
   } else if (type !== existing.type) {
     // 类型变化但未提供新的类型对象时，清空旧类型的载荷，避免串类型。
     data = "{}";
+  }
+
+  if (body.attachments2) {
+    for (const [attachmentId, attachment] of Object.entries(body.attachments2)) {
+      await updateAttachmentMetadata(db, existing.uuid, attachmentId, {
+        fileName: attachment.fileName,
+        key: attachment.key,
+      });
+    }
   }
 
   const updated = await updateCipherRow(db, user.userId, existing, {

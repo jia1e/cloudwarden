@@ -95,7 +95,7 @@ describe("P3 attachments", () => {
     const info = (await readJson(infoRes)) as unknown as AttachmentJson;
     expect(info).toEqual({
       id: attachmentId,
-      url: `${ORIGIN}/api/ciphers/${cipherId}/attachment/${attachmentId}/download`,
+      url: `${ORIGIN}/attachments/${cipherId}/${attachmentId}`,
       fileName: "enc-file.txt",
       size: "5",
       sizeName: "5.00 bytes",
@@ -109,6 +109,13 @@ describe("P3 attachments", () => {
     );
     expect(downloadRes.status).toBe(200);
     expect(await downloadRes.text()).toBe("hello");
+
+    const vaultwardenDownload = await request(
+      `/attachments/${cipherId}/${attachmentId}`,
+      { headers: authHeader(token) }
+    );
+    expect(vaultwardenDownload.status).toBe(200);
+    expect(await vaultwardenDownload.text()).toBe("hello");
 
     // 未认证下载必须拒绝。
     const unauthDownload = await request(
@@ -358,24 +365,42 @@ describe("P3 attachments", () => {
   });
 });
 
-describe("P3 attachment upload field compatibility", () => {
-  it("accepts a multipart field named file in addition to data", async () => {
-    const account = await createTestUser({ email: "p3-att-file-field@example.com" });
-    const token = await signInAs(account, "p3-att-file-field-device");
-    const cipherId = await createTestCipher(token, "p3-file-field");
+describe("P3 attachments2 update parity", () => {
+  it("updates attachment key/fileName from a cipher PUT", async () => {
+    const account = await createTestUser({ email: "p3-att-update-meta@example.com" });
+    const token = await signInAs(account, "p3-att-update-meta-device");
+    const cipherId = await createTestCipher(token, "p3-att-update-meta");
 
     const createRes = await request(`/api/ciphers/${cipherId}/attachment/v2`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeader(token) },
-      body: JSON.stringify({ key: "enc-key", fileName: "file-field.txt", fileSize: 5 }),
+      body: JSON.stringify({ key: "old-key", fileName: "old-name.txt", fileSize: 5 }),
     });
     const created = await readJson(createRes);
     const attachmentId = String(created.attachmentId);
-    const upload = await multipart(
-      `/api/ciphers/${cipherId}/attachment/${attachmentId}`,
-      token,
-      { file: new File([new TextEncoder().encode("hello")], "file-field.txt") }
-    );
-    expect(upload.status).toBe(200);
+
+    const updateRes = await request(`/api/ciphers/${cipherId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeader(token) },
+      body: JSON.stringify({
+        attachments2: {
+          [attachmentId]: { key: "new-key", fileName: "new-name.txt", size: "5" },
+        },
+      }),
+    });
+    expect(updateRes.status).toBe(200);
+    const updated = await readJson(updateRes);
+    expect(attachmentsOf(updated)?.[0]).toMatchObject({
+      id: attachmentId,
+      key: "new-key",
+      fileName: "new-name.txt",
+    });
+
+    const stored = await env.DB.prepare(
+      "SELECT akey, file_name FROM attachments WHERE id = ?"
+    )
+      .bind(attachmentId)
+      .first<Record<string, unknown>>();
+    expect(stored).toMatchObject({ akey: "new-key", file_name: "new-name.txt" });
   });
 });

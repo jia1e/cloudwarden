@@ -55,7 +55,7 @@ export function generateAttachmentId(): string {
 }
 
 export function attachmentDownloadUrl(origin: string, cipherUuid: string, attachmentId: string): string {
-  return `${origin}/api/ciphers/${cipherUuid}/attachment/${attachmentId}/download`;
+  return `${origin}/attachments/${cipherUuid}/${attachmentId}`;
 }
 
 /** 附件 JSON（严格按 Vaultwarden `Attachment::json_with_url`）。 */
@@ -193,6 +193,23 @@ export async function updateAttachmentSize(
     .prepare("UPDATE attachments SET file_size = ? WHERE id = ?")
     .bind(fileSize, attachmentId)
     .run();
+}
+
+/** 按 Vaultwarden attachments2 语义更新附件 key/fileName；不更新 size。 */
+export async function updateAttachmentMetadata(
+  db: D1Database,
+  cipherUuid: string,
+  attachmentId: string,
+  values: { fileName: string; key: string }
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE attachments SET file_name = ?, akey = ?
+        WHERE id = ? AND cipher_uuid = ?`
+    )
+    .bind(values.fileName, values.key, attachmentId, cipherUuid)
+    .run();
+  return (result.meta.changes ?? 0) > 0;
 }
 
 export async function deleteAttachmentRow(db: D1Database, attachmentId: string): Promise<void> {

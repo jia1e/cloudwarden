@@ -31,6 +31,10 @@ import { authMiddleware } from "../middleware/auth";
  */
 export const fileRoutes = new Hono<AppEnv>();
 
+/** Vaultwarden 的附件下载 URL 挂在根路径 `/attachments`，不是 `/api`。 */
+export const attachmentRoutes = new Hono<AppEnv>();
+attachmentRoutes.get("/:cipherId/:attachmentId", authMiddleware, downloadAttachment);
+
 // ---- 附件 ----
 // 静态段 /v2 与 /download 先于动态段注册。
 fileRoutes.post("/ciphers/:id/attachment/v2", authMiddleware, createAttachmentV2);

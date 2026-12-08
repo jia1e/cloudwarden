@@ -9,6 +9,7 @@ import { notificationsUnavailable } from "./handlers/notifications";
 import { observabilityMiddleware } from "./middleware/observability";
 import { apiRoutes } from "./routes/api";
 import { identityRoutes } from "./routes/identity";
+import { attachmentRoutes } from "./routes/files";
 
 export const app = new Hono<AppEnv>();
 
@@ -41,6 +42,7 @@ app.get("/alive", (c) => c.json({ status: "ok" }));
 app.get("/notifications/hub", notificationsUnavailable);
 app.get("/notifications/anonymous-hub", notificationsUnavailable);
 app.route("/identity", identityRoutes);
+app.route("/attachments", attachmentRoutes);
 app.route("/api", apiRoutes);
 
 app.notFound((c) =>

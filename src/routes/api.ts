@@ -23,7 +23,6 @@ apiRoutes.get("/now", (c) => c.json(new Date().toISOString()));
 apiRoutes.get("/devices/knowndevice", getKnownDevice);
 apiRoutes.post("/accounts/register", register);
 apiRoutes.post("/accounts/prelogin", prelogin);
-apiRoutes.post("/accounts/prelogin/password", prelogin);
 
 // 受保护端点（各路由自行挂载 authMiddleware，避免通配中间件影响公开端点）
 apiRoutes.route("/", accountRoutes);

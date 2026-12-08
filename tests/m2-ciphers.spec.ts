@@ -225,7 +225,7 @@ describe("ciphers 更新", () => {
     expect(updated.type).toBe(2);
   });
 
-  it("lastKnownRevisionDate 落后时返回 400，非法时间返回 400", async () => {
+  it("lastKnownRevisionDate 落后时返回 400，非法时间按 Vaultwarden 忽略", async () => {
     const { token } = await newAccount("m2-cipher-conflict@example.com");
     const created = await createCipher(token, {
       type: 1,
@@ -243,7 +243,10 @@ describe("ciphers 更新", () => {
 
     const stale = await putJson(
       `/api/ciphers/${created.id}`,
-      { name: "enc-conflict-v2", lastKnownRevisionDate: created.revisionDate },
+      {
+        name: "enc-conflict-v2",
+        lastKnownRevisionDate: new Date(Date.parse(created.revisionDate) - 5000).toISOString(),
+      },
       token
     );
     expect(stale.status).toBe(400);
@@ -253,7 +256,7 @@ describe("ciphers 更新", () => {
       { name: "enc-conflict-v3", lastKnownRevisionDate: "not-a-date" },
       token
     );
-    expect(invalid.status).toBe(400);
+    expect(invalid.status).toBe(200);
   });
 });
 
