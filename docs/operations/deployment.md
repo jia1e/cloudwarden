@@ -201,7 +201,9 @@ GitHub Actions 可执行 `pnpm install/typecheck/test/build`；自动部署需�
 | D1 | 复用空的 `cloudwarden-db`（`c22a1c05-82ba-49f8-9db0-56061ebcb3e6`），已应用 0001–0006 |
 | Secrets | `JWT_SECRET`、`PASSWORD_PEPPER`、`RESEND_API_KEY` 已配置；JWT/pepper 备份在 `~/cloudwarden-deploy-secrets-20261208-042125.env`（chmod 600） |
 | 注册 | `SIGNUPS_VERIFY=true`，Resend 邮件验证；旧注册别名已删除 |
-| Web Vault | Workers Static Assets，版本 `2026.11.0`；`web-vault-dist/` 约 95 MiB，source map 已排除 |
+| Web Vault | Workers Static Assets，版本 `2026.11.0`；274 个文件、94.8 MiB，source map 已排除；生产 `/` 与 `/locales/*` 已验证 |
+| GitHub | https://github.com/jia1e/cloudwarden；CI/CD workflow 已通过（test + deploy + smoke） |
+| CI 凭证 | `CLOUDFLARE_API_TOKEN` 当前为临时 Wrangler OAuth token，需替换为 Cloudflare Dashboard 创建的长期 API Token |
 | 冒烟 | `/api/config`、`/api/version`、注册、CLI 登录、`bw sync`、R2 附件上传/下载通过 |
 | R2 | 已启用；`cloudwarden-attachments` 已创建并绑定，附件上传/下载冒烟通过 |
 

@@ -31,4 +31,4 @@
 
 - M1–M4 不支持组织/集合/附件/Sends/SSO/WebAuthn；相关客户端功能不可用。
 - `/api/config.version` 暂上报 `2026.1.0`，M4 后根据目标客户端版本校准。
-- Web Vault 静态资源未托管；浏览器扩展仍可通过 API 使用。
+- Web Vault 已通过 Workers Static Assets 托管；浏览器扩展/Web Vault 均可使用。

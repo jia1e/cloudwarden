@@ -7,7 +7,7 @@ Cloudflare Workers + D1 + Hono 实现的 Bitwarden 兼容服务端。
 > 187 个自动化测试通过；官方 Bitwarden CLI 的登录、sync、CRUD、2FA 登录均通过实测。
 > 已部署到 **https://cloudwarden-prod.jia1e.workers.dev**（CLI 登录/sync、R2 附件上传/下载冒烟通过）。
 >
-> Web Vault 由 Workers Static Assets 托管，前端构建产物不进入仓库；注册默认要求邮箱验证（Resend）。
+> Web Vault 由 Workers Static Assets 托管，前端构建产物不进入仓库；注册默认要求邮箱验证（Resend）。CI/CD：https://github.com/jia1e/cloudwarden/actions
 > 通知端点当前明确 501 降级；邮箱 2FA 仍为禁用态；组织/集合/SSO 留待后续。详见 [docs/improvements/README.md](docs/improvements/README.md)。
 
 ## 技术栈

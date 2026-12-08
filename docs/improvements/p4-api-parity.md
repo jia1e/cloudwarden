@@ -169,7 +169,7 @@ Cipher JSON 与 Vaultwarden `Cipher::to_json` 对齐：
 
 - 前端代码不进入仓库；`scripts/web-vault/prepare.mjs` 按版本下载 Vaultwarden 官方 patch 产物，校验 SHA256，去除 source map，生成 `web-vault-dist/`。
 - 使用 **Workers Static Assets** 托管，不使用 R2；`run_worker_first` 保留 `/api/*`、`/identity/*`、`/attachments/*`、`/icons/*`、`/notifications/*` 给 Worker。
-- 为降低部署体积，默认仅保留 `en/en_GB/en_IN/zh_CN/zh_TW` 语言包；`WEB_VAULT_ALL_LOCALES=true` 可保留全部。
+- 仅排除 `.map`；其余 Vaultwarden patch 资源全部保留（274 文件，约 94.8 MiB）。
 - 不包含 Vaultwarden 管理员页面；Web Vault 产物本身只含用户端 SPA。
 
 ## 7. 验证

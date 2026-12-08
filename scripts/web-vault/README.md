@@ -24,6 +24,6 @@ web-vault-dist/       # wrangler.jsonc 的 assets.directory，未提交仓库
 - `WEB_VAULT_ARCHIVE=/path/to/bw_web_vX.tar.gz`：使用本地归档，离线/CI 缓存
 - `--version=X`：命令行覆盖版本
 
-脚本排除 `.map`（其中最大 54 MiB，超过 Static Assets 单文件 25 MiB 限制）。当前产物约 95 MiB、274 个文件，低于 Workers Free 的 20,000 文件限制。
+脚本排除 `.map`（其中最大 54 MiB，超过 Static Assets 单文件 25 MiB 限制）。当前产物约 95 MiB、274 个文件（仅排除 `.map`），低于 Workers Free 的 20,000 文件限制。
 
 该 Web Vault 是 Vaultwarden 基于 Bitwarden 对应版本构建和 patch 的版本，未在本仓库二次修改业务代码；仅替换页面标题品牌。
