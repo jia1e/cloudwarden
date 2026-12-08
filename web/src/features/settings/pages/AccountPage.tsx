@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ShieldCheck, Smartphone, KeyRound, AlertTriangle, Loader2 } from "lucide-react";
+import { ShieldCheck, Smartphone, KeyRound, AlertTriangle, Loader2, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "../../../components/layout/AppShell";
 import { PageHeader } from "../../../components/common/PageHeader";
 import { Button } from "../../../components/ui/button";
@@ -114,6 +114,7 @@ export function AccountPage() {
               <SettingsLink to="/settings/security/password" icon={ShieldCheck} label={t("settings.passwordTitle")} />
               <SettingsLink to="/settings/security/two-factor" icon={ShieldCheck} label={t("settings.twoFactorTitle")} />
               <SettingsLink to="/settings/security/device-management" icon={Smartphone} label={t("settings.devicesTitle")} />
+              <SettingsLink to="/settings/security/kdf" icon={SlidersHorizontal} label={t("settings.kdfTitle")} />
               <SettingsLink to="/settings/api-key" icon={KeyRound} label={t("settings.apiKeyTitle")} />
               <SettingsLink to="/settings/danger" icon={AlertTriangle} label={t("settings.dangerTitle")} danger />
             </CardContent>

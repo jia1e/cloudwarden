@@ -9,6 +9,7 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
 import { deriveMasterPasswordHash } from "../../../lib/crypto";
+import { disableTwoFactor } from "../../../lib/api/settings";
 import { getAuthenticator, getRecoverCode, listTwoFactor, updateAuthenticator } from "../../../lib/api/settings";
 import { ApiError } from "../../../lib/api/client";
 
@@ -65,6 +66,21 @@ export function TwoFactorPage() {
     }
   }
 
+  async function disable() {
+    if (!auth.accessToken) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await disableTwoFactor(auth.accessToken, { masterPasswordHash: await hashPassword(), type: 0 });
+      setEnabled(false);
+      setRecovery(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("common.error"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function showRecovery() {
     if (!auth.accessToken) return;
     setBusy(true);
@@ -101,6 +117,11 @@ export function TwoFactorPage() {
                 </Button>
               </div>
               {recovery ? <p className="break-all rounded-md bg-muted p-3 font-mono text-sm">{recovery}</p> : null}
+              {enabled ? (
+                <Button type="button" variant="outline" onClick={() => void disable()} disabled={busy || !password}>
+                  {t("settings.disableTotp")}
+                </Button>
+              ) : null}
             </>
           ) : (
             <>

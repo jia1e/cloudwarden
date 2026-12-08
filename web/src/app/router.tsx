@@ -6,6 +6,7 @@ import { NotFoundPage, PlaceholderPage } from "../features/public/pages/Placehol
 import { SendsPage } from "../features/sends/pages/SendsPage";
 import { SendAccessPage } from "../features/sends/pages/SendAccessPage";
 import { EmergencyAccessPage } from "../features/emergency/pages/EmergencyAccessPage";
+import { AcceptEmergencyPage } from "../features/emergency/pages/AcceptEmergencyPage";
 import { AccountPage } from "../features/settings/pages/AccountPage";
 import { PasswordPage } from "../features/settings/pages/PasswordPage";
 import { KdfPage } from "../features/settings/pages/KdfPage";
@@ -29,7 +30,7 @@ export function AppRoutes() {
       <Route path="/recover-2fa" element={<PlaceholderPage titleKey="public.recoverTitle" />} />
       <Route path="/recover-delete" element={<PlaceholderPage titleKey="public.recoverTitle" />} />
       <Route path="/verify-recover-delete" element={<PlaceholderPage titleKey="public.recoverTitle" />} />
-      <Route path="/accept-emergency" element={<PlaceholderPage titleKey="public.emergencyTitle" />} />
+      <Route path="/accept-emergency" element={<AcceptEmergencyPage />} />
       <Route path="/send/:sendId/:key" element={<SendAccessPage />} />
       <Route path="/send/:sendId" element={<SendAccessPage />} />
       <Route path="/login-with-device" element={<PlaceholderPage titleKey="public.loginTitle" />} />

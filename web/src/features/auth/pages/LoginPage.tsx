@@ -28,7 +28,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const target = (location.state as { from?: string } | null)?.from ?? "/settings/account";
+  const queryTarget = new URLSearchParams(location.search).get("returnTo");
+  const target = queryTarget ?? (location.state as { from?: string } | null)?.from ?? "/settings/account";
 
   async function onLogin(event: FormEvent) {
     event.preventDefault();

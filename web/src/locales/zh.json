@@ -34,7 +34,8 @@
     "search": "搜索",
     "notSupported": "当前服务端不支持",
     "empty": "暂无内容",
-    "confirmDelete": "确定删除？"
+    "confirmDelete": "确定删除？",
+    "download": "下载"
   },
   "nav": {
     "account": "账户",
@@ -42,7 +43,8 @@
     "sends": "Send",
     "emergency": "紧急访问",
     "appearance": "外观",
-    "backToLogin": "返回登录"
+    "backToLogin": "返回登录",
+    "logout": "退出登录"
   },
   "public": {
     "loginTitle": "登录",
@@ -82,7 +84,9 @@
     "sendPasswordLabel": "密码（如需要）",
     "openSend": "打开 Send",
     "verifyDescription": "确认账户邮箱。",
-    "emailVerified": "邮箱已验证。"
+    "emailVerified": "邮箱已验证。",
+    "emergencyAcceptDescription": "使用受邀邮箱登录后接受此紧急访问邀请。",
+    "emergencyAccepted": "紧急访问邀请已接受。"
   },
   "settings": {
     "account": "账户",

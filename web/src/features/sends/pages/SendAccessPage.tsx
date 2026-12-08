@@ -7,7 +7,7 @@ import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
-import { accessSend, type SendAccess } from "../../../lib/api/sends";
+import { accessSend, accessSendFile, type SendAccess } from "../../../lib/api/sends";
 import { ApiError } from "../../../lib/api/client";
 
 function textOf(value: unknown): string {
@@ -25,6 +25,23 @@ export function SendAccessPage() {
   const [send, setSend] = useState<SendAccess | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  async function downloadFile(sendValue: SendAccess) {
+    if (!sendId) return;
+    const fileId = sendValue.file && typeof sendValue.file === "object" && "id" in sendValue.file ? String(sendValue.file.id) : null;
+    if (!fileId) return;
+    setDownloading(true);
+    setError(null);
+    try {
+      const result = await accessSendFile(sendId, fileId, password || undefined);
+      window.location.assign(result.url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t("common.error"));
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   async function onOpen(event: FormEvent) {
     event.preventDefault();
@@ -57,7 +74,13 @@ export function SendAccessPage() {
               {send.type === 0 ? (
                 <pre className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm">{textOf(send.text)}</pre>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("public.fileSendDescription")}</p>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">{t("public.fileSendDescription")}</p>
+                  <Button type="button" onClick={() => void downloadFile(send)} disabled={downloading}>
+                    {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {t("common.download")}
+                  </Button>
+                </div>
               )}
               {send.expirationDate ? <p className="text-xs text-muted-foreground">{t("settings.sendExpires")}: {new Date(send.expirationDate).toLocaleString()}</p> : null}
             </div>

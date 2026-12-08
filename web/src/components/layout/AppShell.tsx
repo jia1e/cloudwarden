@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { LogOut } from "lucide-react";
 import { KeyRound, Menu, ShieldCheck, Send, Siren, SlidersHorizontal, X } from "lucide-react";
 import { Brand } from "./Brand";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeToggle } from "./ThemeToggle";
 import { cn } from "../../lib/utils";
+import { useAuth } from "../../lib/auth/AuthProvider";
 
 const navItems = [
   { to: "/settings/account", labelKey: "nav.account", icon: KeyRound },
@@ -41,7 +43,14 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const auth = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+
+  function logout() {
+    auth.logout();
+    navigate("/login", { replace: true });
+  }
 
   return (
     <div className="min-h-screen bg-muted/20">
@@ -53,6 +62,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="hidden items-center gap-1 md:flex">
             <LanguageSwitcher />
             <ThemeToggle />
+            <button type="button" onClick={logout} className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent" aria-label={t("nav.logout")} title={t("nav.logout")}>
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
           <button
             type="button"
@@ -77,6 +89,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="mt-4 flex items-center gap-2 border-t pt-4">
               <LanguageSwitcher />
               <ThemeToggle />
+              <button type="button" onClick={logout} className="ml-auto inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent" aria-label={t("nav.logout")}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
         ) : null}

@@ -35,7 +35,7 @@ pnpm wrangler r2 bucket create cloudwarden-attachments
 
 `wrangler.jsonc` 已声明 `ATTACHMENTS` binding；本地会由 Miniflare 模拟。若不需要附件，可删除该 binding 并关闭相关能力。
 
-Web Vault 使用 Workers Static Assets，不占用 R2；无需创建 `cloudwarden-web-vault`。
+前端使用 Workers Static Assets，不占用 R2；无需创建 `cloudwarden-web-vault`。
 
 ### 2.3 配置 secrets
 

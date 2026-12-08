@@ -34,7 +34,8 @@
     "search": "Search",
     "notSupported": "Not supported by this server",
     "empty": "Nothing here yet",
-    "confirmDelete": "Delete this item?"
+    "confirmDelete": "Delete this item?",
+    "download": "Download"
   },
   "nav": {
     "account": "Account",
@@ -42,7 +43,8 @@
     "sends": "Send",
     "emergency": "Emergency access",
     "appearance": "Appearance",
-    "backToLogin": "Back to sign in"
+    "backToLogin": "Back to sign in",
+    "logout": "Log out"
   },
   "public": {
     "loginTitle": "Sign in",
@@ -82,7 +84,9 @@
     "sendPasswordLabel": "Password (if required)",
     "openSend": "Open Send",
     "verifyDescription": "Confirm the email address for your account.",
-    "emailVerified": "Email verified."
+    "emailVerified": "Email verified.",
+    "emergencyAcceptDescription": "Sign in with the invited email address to accept this emergency access invitation.",
+    "emergencyAccepted": "Emergency access invitation accepted."
   },
   "settings": {
     "account": "Account",

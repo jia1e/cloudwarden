@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "node e2e/console.spec.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",

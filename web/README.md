@@ -20,7 +20,7 @@ Phase 1：界面骨架、路由、主题、本地化和响应式布局。
 - 官方兼容公共路由已占位：`/#/login`、`/#/finish-signup/`、`/#/verify-email`、`/#/send/:sendId/:key`、`/#/accept-emergency` 等。
 - 设置页面已按官方路径占位。
 - 登录/加密流程尚未接入，页面会显示阶段提示。
-- 生产部署仍使用 `cloudwarden_clients` 的完整 Web Vault 作为回退；Console 完成关键流程后再切换。
+- 生产部署直接构建本目录到 `web/dist`；不再使用外部 Web Vault release。
 
 ## 目录
 
