@@ -15,12 +15,16 @@ pnpm --dir web build     # 输出 web/dist
 
 ## 当前阶段
 
-Phase 1：界面骨架、路由、主题、本地化和响应式布局。
+生产入口已切换到 Cloudwarden Console。
 
-- 官方兼容公共路由已占位：`/#/login`、`/#/finish-signup/`、`/#/verify-email`、`/#/send/:sendId/:key`、`/#/accept-emergency` 等。
-- 设置页面已按官方路径占位。
-- 登录/加密流程尚未接入，页面会显示阶段提示。
-- 生产部署直接构建本目录到 `web/dist`；不再使用外部 Web Vault release。
+- 登录、TOTP 2FA、注册收尾、密码/KDF、设备、API Key、删除账户
+- 文本/文件 Send，使用 Bitwarden 兼容 Send 加密
+- 紧急访问列表、邀请、接受
+- 明暗/跟随系统主题，`zh-CN` / `en-US`
+- 官方 Hash 路由兼容
+- 本地 Playwright E2E：`pnpm e2e`
+
+后端尚未实现的邮箱验证/修改、安全密钥、会话超时等页面会显式提示或隐藏。
 
 ## 目录
 
