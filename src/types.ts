@@ -18,7 +18,7 @@ export interface PreloginResponse {
     memory: number | null;
     parallelism: number | null;
   };
-  salt: null;
+  salt: string | null;
 }
 
 /** `users` 表行（snake_case 与 D1 一致）。 */

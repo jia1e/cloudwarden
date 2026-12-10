@@ -21,7 +21,7 @@ describe("POST /identity/accounts/prelogin", () => {
       "kdfSettings",
       "salt",
     ]);
-    expect(payload.salt).toBeNull();
+    expect(payload.salt).toBe("nobody@example.com");
     expect(payload.kdfSettings).toMatchObject({
       kdfType: payload.kdf,
       iterations: payload.kdfIterations,
@@ -49,13 +49,16 @@ describe("POST /identity/accounts/prelogin", () => {
       kdfIterations: 3,
       kdfMemory: 65_536,
       kdfParallelism: 4,
+      salt: "kdf@example.com",
     });
   });
 
   it("is also exposed at /api/accounts/prelogin", async () => {
     const res = await postJson("/api/accounts/prelogin", { email: "api-prelogin@example.com" });
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toHaveProperty("kdf");
+    const payload = await res.json();
+    expect(payload).toHaveProperty("kdf");
+    expect(payload).toMatchObject({ salt: "api-prelogin@example.com" });
   });
 
   it("is also exposed at /identity/accounts/prelogin/password", async () => {
