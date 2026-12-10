@@ -6,6 +6,7 @@ import { PublicLayout } from "../../../components/layout/PublicLayout";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
+import { PasswordInput } from "../../../components/ui/password-input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
 import { ApiError } from "../../../lib/api/client";
@@ -86,6 +87,7 @@ export function LoginPage() {
                 <Label htmlFor="code">{t("public.twoFactorCode")}</Label>
                 <Input
                   id="code"
+                  name="code"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   value={code}
@@ -112,8 +114,12 @@ export function LoginPage() {
                   <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="email"
+                    name="email"
                     type="email"
                     autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     className="pl-9"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
@@ -126,10 +132,13 @@ export function LoginPage() {
                 <Label htmlFor="password">{t("public.masterPassword")}</Label>
                 <div className="relative">
                   <LockKeyhole className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
+                  <PasswordInput
                     id="password"
-                    type="password"
+                    name="password"
                     autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     className="pl-9"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
