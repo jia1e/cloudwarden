@@ -89,7 +89,6 @@ describe("POST /api/accounts/password", () => {
 
     // C3：旧 access token 因安全戳变化失效。
     expect((await get("/api/accounts/profile", tokens.access_token)).status).toBe(401);
-
     // C4：旧 refresh token 因会话撤销返回 invalid_grant。
     const refresh = await postForm("/identity/connect/token", {
       grant_type: "refresh_token",
@@ -172,7 +171,6 @@ describe("POST /api/accounts/kdf", () => {
     });
 
     expect((await get("/api/accounts/profile", tokens.access_token)).status).toBe(401);
-
     const loginRes = await login(email, newHash, {
       deviceIdentifier: `device-${crypto.randomUUID()}`,
     });
@@ -313,16 +311,19 @@ describe("POST /api/accounts/security-stamp", () => {
 
     const res = await postJson(
       "/api/accounts/security-stamp",
-      {},
+      { masterPasswordHash: clientHash },
       bearer(tokens.access_token)
     );
-    expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({});
+    expect(res.status).toBe(204);
 
     const after = await userRow(user.uuid);
     expect(after?.security_stamp).not.toBe(before?.security_stamp);
 
     expect((await get("/api/accounts/profile", tokens.access_token)).status).toBe(401);
+    const devices = await env.DB.prepare("SELECT COUNT(*) AS count FROM devices WHERE user_uuid = ?")
+      .bind(user.uuid)
+      .first<{ count: number }>();
+    expect(devices?.count).toBe(0);
 
     const refresh = await postForm("/identity/connect/token", {
       grant_type: "refresh_token",

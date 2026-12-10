@@ -30,6 +30,7 @@ export function LoginPage() {
 
   const queryTarget = new URLSearchParams(location.search).get("returnTo");
   const target = queryTarget ?? (location.state as { from?: string } | null)?.from ?? "/settings/account";
+  const notice = (location.state as { notice?: string } | null)?.notice ?? null;
 
   async function onLogin(event: FormEvent) {
     event.preventDefault();
@@ -61,6 +62,12 @@ export function LoginPage() {
 
   return (
     <PublicLayout>
+      <div className="mx-auto w-full max-w-[420px]">
+      {notice ? (
+        <div className="mb-4 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">
+          {notice}
+        </div>
+      ) : null}
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">
           {auth.pendingTwoFactor ? t("public.twoFactorTitle") : t("public.loginTitle")}
@@ -149,6 +156,7 @@ export function LoginPage() {
           )}
         </CardContent>
       </Card>
+      </div>
     </PublicLayout>
   );
 }

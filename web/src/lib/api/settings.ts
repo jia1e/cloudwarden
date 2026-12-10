@@ -59,7 +59,7 @@ export async function rotateApiKey(token: string, masterPasswordHash: string) {
 }
 
 export async function deleteAccount(token: string, masterPasswordHash: string): Promise<void> {
-  await apiRequest("/api/accounts/delete", { method: "POST", token, json: { masterPasswordHash } });
+  await apiRequest("/api/accounts", { method: "DELETE", token, json: { masterPasswordHash } });
 }
 
 export async function updateAvatar(token: string, avatarColor: string) {
@@ -71,3 +71,40 @@ export async function changeEmailUnavailable(): Promise<never> {
 }
 
 export type { TwoFactorChallenge };
+
+export async function deauthorizeSessions(token: string, masterPasswordHash: string): Promise<void> {
+  await apiRequest("/api/accounts/security-stamp", {
+    method: "POST",
+    token,
+    json: { masterPasswordHash },
+  });
+}
+
+export async function purgeVault(token: string, masterPasswordHash: string): Promise<void> {
+  await apiRequest("/api/ciphers/purge", {
+    method: "POST",
+    token,
+    json: { masterPasswordHash },
+  });
+}
+
+export type EmailChangeTokenInput = {
+  masterPasswordHash: string;
+  newEmail: string;
+};
+
+export type EmailChangeConfirmInput = {
+  masterPasswordHash: string;
+  newEmail: string;
+  newMasterPasswordHash: string;
+  key: string;
+  token: string;
+};
+
+export async function requestEmailChange(token: string, input: EmailChangeTokenInput): Promise<void> {
+  await apiRequest("/api/accounts/email-token", { method: "POST", token, json: input });
+}
+
+export async function confirmEmailChange(token: string, input: EmailChangeConfirmInput): Promise<void> {
+  await apiRequest("/api/accounts/email", { method: "POST", token, json: input });
+}

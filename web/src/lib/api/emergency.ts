@@ -29,3 +29,31 @@ export async function inviteEmergencyAccess(
     json: input,
   });
 }
+
+export async function acceptEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/accept`, { method: "POST", token, json: {} });
+}
+
+export async function confirmEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/confirm`, { method: "POST", token, json: {} });
+}
+
+export async function approveEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/approve`, { method: "POST", token, json: {} });
+}
+
+export async function rejectEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/reject`, { method: "POST", token, json: {} });
+}
+
+export async function reinviteEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/reinvite`, { method: "POST", token, json: {} });
+}
+
+export async function deleteEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}`, { method: "DELETE", token });
+}
+
+export async function initiateEmergencyAccess(token: string, id: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/initiate`, { method: "POST", token, json: {} });
+}

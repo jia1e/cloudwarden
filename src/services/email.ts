@@ -92,3 +92,36 @@ export async function sendRegistrationVerificationEmail(
     throw new ApiError(503, `邮件发送失败: ${error.message}`);
   }
 }
+
+/**
+ * 发送更改邮箱的 6 位验证码。验证码只发往新邮箱；发送失败要让端点返回错误。
+ */
+export async function sendEmailChangeVerificationEmail(
+  env: AppBindings,
+  email: string,
+  code: string
+): Promise<void> {
+  const apiKey = envValue(env, "RESEND_API_KEY");
+  const from = envValue(env, "MAIL_FROM");
+  if (!apiKey || !from) {
+    throw new ApiError(503, "邮件服务未配置");
+  }
+
+  const safeEmail = escapeHtml(email);
+  const safeCode = escapeHtml(code);
+  const resend = new Resend(apiKey);
+  const { error } = await resend.emails.send({
+    from,
+    to: email,
+    subject: "更改 Cloudwarden 邮箱验证码",
+    ...(envValue(env, "MAIL_REPLY_TO") ? { replyTo: envValue(env, "MAIL_REPLY_TO") } : {}),
+    html: `<p>你正在将 Cloudwarden 账户邮箱更改为：<strong>${safeEmail}</strong></p>
+<p>验证码：<strong style="font-size:24px;letter-spacing:4px">${safeCode}</strong></p>
+<p>验证码 30 分钟内有效。如果这不是你的操作，请忽略此邮件。</p>`,
+    text: `你正在将 Cloudwarden 账户邮箱更改为：${email}\n\n验证码：${code}\n\n验证码 30 分钟内有效。如果这不是你的操作，请忽略此邮件。`,
+  });
+
+  if (error) {
+    throw new ApiError(503, `邮件发送失败: ${error.message}`);
+  }
+}

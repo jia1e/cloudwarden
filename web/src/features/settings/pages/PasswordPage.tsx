@@ -2,11 +2,9 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
-import { AppShell } from "../../../components/layout/AppShell";
-import { PageHeader } from "../../../components/common/PageHeader";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
-import { Input } from "../../../components/ui/input";
+import { PasswordInput } from "../../../components/ui/password-input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
 import { changePassword } from "../../../lib/api/auth";
@@ -32,7 +30,7 @@ export function PasswordPage() {
     try {
       await changePassword({ token: auth.accessToken, email: auth.profile.email, oldPassword: current, newPassword: next, profile: auth.profile, kdf: auth.kdf });
       auth.logout();
-      navigate("/login", { replace: true });
+      navigate("/login", { replace: true, state: { notice: t("settings.passwordChanged") } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t("common.error"));
     } finally {
@@ -41,24 +39,24 @@ export function PasswordPage() {
   }
 
   return (
-    <AppShell>
-      <PageHeader title={t("settings.passwordTitle")} description={t("settings.securityDescription")} />
-      <Card className="max-w-xl">
-        <CardHeader>
-          <CardTitle>{t("settings.changePassword")}</CardTitle>
-          <CardDescription>{t("settings.passwordHint")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-4" onSubmit={onSubmit}>
-            <Field id="current" label={t("settings.currentPassword")} value={current} onChange={setCurrent} />
-            <Field id="new" label={t("settings.newPassword")} value={next} onChange={setNext} />
-            <Field id="confirm" label={t("settings.confirmPassword")} value={confirm} onChange={setConfirm} />
-            {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-            <Button disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{t("settings.changePassword")}</Button>
-          </form>
-        </CardContent>
-      </Card>
-    </AppShell>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("settings.changePassword")}</CardTitle>
+        <CardDescription>{t("settings.passwordHint")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <Field id="current" label={t("settings.currentPassword")} value={current} onChange={setCurrent} />
+          <Field id="new" label={t("settings.newPassword")} value={next} onChange={setNext} />
+          <Field id="confirm" label={t("settings.confirmPassword")} value={confirm} onChange={setConfirm} />
+          {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+          <Button disabled={busy}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {t("settings.changePassword")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -66,7 +64,7 @@ function Field({ id, label, value, onChange }: { id: string; label: string; valu
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="password" autoComplete={id === "current" ? "current-password" : "new-password"} value={value} onChange={(event) => onChange(event.target.value)} required />
+      <PasswordInput id={id} autoComplete={id === "current" ? "current-password" : "new-password"} value={value} onChange={(event) => onChange(event.target.value)} required />
     </div>
   );
 }

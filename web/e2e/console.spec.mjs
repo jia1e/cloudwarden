@@ -7,7 +7,7 @@ const password = "Cloudwarden-E2E-Password-123!";
 const name = "Console E2E";
 
 const browser = await chromium.launch({ headless: true });
-const context = await browser.newContext({ locale: "en-US" });
+const context = await browser.newContext({ locale: "en-US", viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
 page.on("console", (msg) => { if (msg.type() === "error") console.error("browser:", msg.text()); });
 
@@ -32,25 +32,24 @@ try {
   await page.getByLabel("Master password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL(/#\/settings\/account/u, { timeout: 20_000 });
-  await page.getByRole("heading", { name: "Account" }).waitFor();
-  if ((await page.locator("#email").inputValue()) !== email) throw new Error("profile email mismatch");
+  await page.getByRole("heading", { name: "My account" }).waitFor();
+  if ((await page.locator("#account-name").inputValue()) !== name) throw new Error("profile name mismatch");
 
-  await page.goto(`${app}/#/sends`);
-  await page.getByLabel("Current master password").fill(password);
-  await page.getByRole("button", { name: "Unlock" }).click();
-  await page.getByLabel("Name").fill("E2E Send");
-  await page.getByLabel("Text").fill("hello from Cloudwarden console");
-  await page.getByRole("button", { name: "Create text Send" }).click();
-  await page.getByText("E2E Send", { exact: true }).waitFor({ timeout: 20_000 });
-  const link = await page.getByTestId("last-send-link").textContent();
-  if (!link) throw new Error("send link not rendered");
+  await page.getByRole("link", { name: "Security", exact: true }).click();
+  await page.waitForURL(/#\/settings\/security\/password/u, { timeout: 20_000 });
+  await page.getByRole("heading", { name: "Security" }).waitFor();
+  await page.getByRole("link", { name: "Devices", exact: true }).click();
+  await page.getByRole("heading", { name: "Devices" }).waitFor();
 
-  const publicPage = await context.newPage();
-  await publicPage.goto(link.replace(/^https?:\/\/[^/]+/u, app));
-  await publicPage.getByRole("button", { name: "Open Send" }).click();
-  await publicPage.getByText("hello from Cloudwarden console", { exact: true }).waitFor({ timeout: 20_000 });
+  await page.getByRole("link", { name: "Appearance", exact: true }).click();
+  await page.getByRole("heading", { name: "Appearance" }).waitFor();
 
-  console.log(JSON.stringify({ ok: true, email, link }));
+  // 账户菜单注销
+  await page.getByRole("button", { name: "My account", exact: true }).last().click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.waitForURL(/#\/login/u, { timeout: 20_000 });
+
+  console.log(JSON.stringify({ ok: true, email }));
 } finally {
   await browser.close();
 }

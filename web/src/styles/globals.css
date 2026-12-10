@@ -8,6 +8,10 @@
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --success: 142 72% 29%;
+    --success-foreground: 0 0% 100%;
     --primary: 221 83% 53%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96%;
@@ -29,6 +33,10 @@
     --foreground: 210 40% 96%;
     --card: 222 47% 10%;
     --card-foreground: 210 40% 96%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 96%;
+    --success: 142 60% 45%;
+    --success-foreground: 222 47% 11%;
     --primary: 217 91% 60%;
     --primary-foreground: 222 47% 11%;
     --secondary: 217 33% 17%;
@@ -45,8 +53,15 @@
   }
 
   * { @apply border-border; }
-  html { color-scheme: light; }
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  @media (min-width: 1024px) {
+    html { scroll-padding-top: 6rem; scrollbar-gutter: stable; }
+  }
   html.dark { color-scheme: dark; }
   body { @apply bg-background text-foreground antialiased; }
+  button, a, [role="button"] { touch-action: manipulation; }
+  @media (max-width: 1023px) {
+    input, select, textarea { font-size: 16px; }
+  }
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
 }

@@ -1,6 +1,8 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { isRegistrationDisabled } from "../lib/config";
+import { isMailEnabled } from "../services/email";
+import { isEmailConfigured } from "../services/mail";
 import { SERVER_VERSION } from "../lib/version";
 
 /**
@@ -38,6 +40,10 @@ export function getConfig(c: Context<AppEnv>): Response {
     },
     featureStates: {
       "pm-19148-innovation-archive": true,
+    },
+    cloudwarden: {
+      emailChangeEnabled: isMailEnabled(c.env),
+      emergencyInviteEnabled: isEmailConfigured(c.env),
     },
     communication: null,
     object: "config",

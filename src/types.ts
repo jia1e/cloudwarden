@@ -45,6 +45,8 @@ export interface UserRecord {
   api_key?: string | null;
   email_new?: string | null;
   email_new_token?: string | null;
+  email_new_expires_at?: string | null;
+  email_new_attempts?: number;
   last_verifying_at?: string | null;
   login_verify_count?: number;
   equivalent_domains?: string;

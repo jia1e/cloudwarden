@@ -1,19 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
-import { AppShell } from "../../../components/layout/AppShell";
-import { PageHeader } from "../../../components/common/PageHeader";
+import { Info, Loader2 } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
+import { PasswordInput } from "../../../components/ui/password-input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
 import { changeKdf } from "../../../lib/api/auth";
 import { ApiError } from "../../../lib/api/client";
 import type { Kdf } from "../../../lib/crypto";
 
-export function KdfPage() {
+export function KeysPage() {
   const { t } = useTranslation();
   const auth = useAuth();
   const navigate = useNavigate();
@@ -31,7 +30,7 @@ export function KdfPage() {
     try {
       await changeKdf({ token: auth.accessToken, email: auth.profile.email, password, profile: auth.profile, oldKdf: current, newKdf: next });
       auth.logout();
-      navigate("/login", { replace: true });
+      navigate("/login", { replace: true, state: { notice: t("settings.kdfChanged") } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t("common.error"));
     } finally {
@@ -40,11 +39,45 @@ export function KdfPage() {
   }
 
   return (
-    <AppShell>
-      <PageHeader title={t("settings.kdfTitle")} description={t("settings.kdfDescription")} />
-      <Card className="max-w-xl">
+    <div className="space-y-6">
+      <Card>
         <CardHeader>
-          <CardTitle>{t("settings.kdfTitle")}</CardTitle>
+          <CardTitle>{t("settings.keysCurrentTitle")}</CardTitle>
+          <CardDescription>{t("settings.keysDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("settings.kdfType")}</dt>
+              <dd className="mt-1 font-medium">{current.kdfType === 1 ? "Argon2id" : "PBKDF2-SHA256"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("settings.kdfIterations")}</dt>
+              <dd className="mt-1 font-medium">{current.iterations.toLocaleString()}</dd>
+            </div>
+            {current.kdfType === 1 ? (
+              <>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("settings.kdfMemory")}</dt>
+                  <dd className="mt-1 font-medium">{current.memory ?? 65_536} KiB</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("settings.kdfParallelism")}</dt>
+                  <dd className="mt-1 font-medium">{current.parallelism ?? 4}</dd>
+                </div>
+              </>
+            ) : null}
+          </dl>
+          <p className="mt-4 flex items-start gap-2 rounded-md bg-muted p-3 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t("settings.keysZeroKnowledge")}</span>
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("settings.changeKdf")}</CardTitle>
           <CardDescription>{t("settings.kdfDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -75,14 +108,20 @@ export function KdfPage() {
             ) : null}
             <div className="space-y-2">
               <Label htmlFor="kdf-password">{t("settings.currentPassword")}</Label>
-              <Input id="kdf-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+              <PasswordInput id="kdf-password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             </div>
+            <p className="text-xs text-muted-foreground">{t("settings.kdfWarning")}</p>
             {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-            <Button disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{t("settings.updateKdf")}</Button>
+            <Button disabled={busy}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {t("settings.updateKdf")}
+            </Button>
           </form>
         </CardContent>
       </Card>
-    </AppShell>
+
+      <p className="text-xs text-muted-foreground">{t("settings.keyRotationUnavailable")}</p>
+    </div>
   );
 }
 
@@ -90,7 +129,7 @@ function NumberField({ id, label, value, onChange }: { id: string; label: string
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type="number" min={1} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <Input id={id} type="number" inputMode="numeric" min={1} value={value} onChange={(event) => onChange(Number(event.target.value))} />
     </div>
   );
 }

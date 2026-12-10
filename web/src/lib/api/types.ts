@@ -48,6 +48,7 @@ export type Device = {
   identifier: string;
   creationDate: string;
   revisionDate: string;
+  lastActivityDate?: string;
   object: "device";
 };
 

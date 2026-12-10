@@ -3,6 +3,7 @@ import type { AppBindings } from "../src/env";
 import {
   isMailEnabled,
   registrationVerificationUrl,
+  sendEmailChangeVerificationEmail,
   sendRegistrationVerificationEmail,
 } from "../src/services/email";
 
@@ -72,5 +73,33 @@ describe("Resend registration email", () => {
       reply_to: "support@example.com",
     });
     expect(String(body.html)).toContain("/#/finish-signup/?email=user%40example.com&amp;token=verify-token&amp;fromEmail=true");
+  });
+});
+
+describe("Resend email-change code", () => {
+  it("sends the 6-digit code to the new address", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ id: "email_456" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await sendEmailChangeVerificationEmail(
+      {
+        ...BASE_ENV,
+        RESEND_API_KEY: "re_test",
+        MAIL_FROM: "Cloudwarden <noreply@example.com>",
+      },
+      "new@example.com",
+      "123456"
+    );
+
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(call[1].body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ to: "new@example.com" });
+    expect(String(body.html)).toContain("123456");
+    expect(String(body.text)).toContain("123456");
   });
 });

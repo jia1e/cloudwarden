@@ -356,11 +356,14 @@ export async function updateKeys(c: Context<AppEnv>): Promise<Response> {
 
 /** POST /api/accounts/security-stamp */
 export async function rotateSecurityStamp(c: Context<AppEnv>): Promise<Response> {
+  const body = await readJsonObject(c);
+  await verifyCurrentPassword(c, body);
   const user = c.get("userRecord");
   const db = getDb(c);
   await updateUserSecurityStamp(db, user.uuid);
   await revokeAllSessions(db, user.uuid);
-  return c.json({});
+  await db.prepare("DELETE FROM devices WHERE user_uuid = ?").bind(user.uuid).run();
+  return c.body(null, 204);
 }
 
 /** POST /api/accounts/password-hint */

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   TwoFactorRequiredError,
   completeTwoFactor as completeTwoFactorRequest,
@@ -14,6 +14,7 @@ import type { Profile, TokenResponse } from "../api/types";
 import type { Kdf } from "../crypto";
 
 const SESSION_KEY = "cloudwarden.session";
+const SESSION_CHANNEL = "cloudwarden.session";
 
 type StoredSession = {
   accessToken: string;
@@ -66,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfileState] = useState<Profile | null>(null);
   const [session, setSession] = useState<StoredSession | null>(() => readSession());
   const [pendingTwoFactor, setPendingTwoFactor] = useState<PendingTwoFactor | null>(null);
+  const channelRef = useRef<BroadcastChannel | null>(null);
 
   const saveSession = useCallback((next: StoredSession) => {
     persistSession(next);
@@ -79,6 +81,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileState(null);
     setPendingTwoFactor(null);
     setStatus("anonymous");
+    channelRef.current?.postMessage({ type: "logout" });
+  }, []);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(SESSION_CHANNEL);
+    channelRef.current = channel;
+    channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type !== "logout") return;
+      persistSession(null);
+      setSession(null);
+      setProfileState(null);
+      setPendingTwoFactor(null);
+      setStatus("anonymous");
+    };
+    return () => {
+      channel.close();
+      channelRef.current = null;
+    };
   }, []);
 
   const refresh = useCallback(async (): Promise<string | null> => {

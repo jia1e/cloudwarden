@@ -3,13 +3,15 @@ import { z } from "zod";
 import type { AppEnv } from "../env";
 import { formatDateRequired } from "../lib/dates";
 import { ApiError } from "../lib/errors";
+import { constantTimeEqual, fromHex, hashPasswordForStorage, sha256Hex } from "../lib/crypto";
 import { parseJson } from "../lib/validation";
 import { deleteAttachmentsForUser } from "../services/attachments";
+import { isMailEnabled, sendEmailChangeVerificationEmail } from "../services/email";
 import { getDb } from "../services/db";
 import { verifyPasswordWithRotation } from "../services/password-rotation";
 import { deleteSendObjectsForUser } from "../services/sends";
 import { revokeAllSessions } from "../services/sessions";
-import { findSignatureKeyPair, toProfileJson } from "../services/users";
+import { findSignatureKeyPair, findUserByEmail, normalizeEmail, toProfileJson } from "../services/users";
 
 const avatarSchema = z.object({
   avatarColor: z.string().length(7).regex(/^#[0-9a-fA-F]{6}$/u),
@@ -115,18 +117,127 @@ export async function deleteAccount(c: Context<AppEnv>): Promise<Response> {
   return c.json({});
 }
 
-function mailDisabled(): never {
-  throw ApiError.badRequest("Email is not configured on this server");
+function randomSixDigitCode(): string {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+  return String(value % 1_000_000).padStart(6, "0");
 }
 
+async function hashEmailCode(pepper: string, userId: string, code: string): Promise<string> {
+  return await sha256Hex(`${pepper}:${userId}:${code}`);
+}
+
+const emailTokenSchema = z
+  .object({
+    masterPasswordHash: z.string().min(1),
+    newEmail: z.string().min(1),
+  })
+  .passthrough();
+
+const changeEmailSchema = z
+  .object({
+    masterPasswordHash: z.string().min(1),
+    newEmail: z.string().min(1),
+    newMasterPasswordHash: z.string().min(1),
+    key: z.string().min(1),
+    token: z.string().min(1),
+  })
+  .passthrough();
+
 export async function emailToken(c: Context<AppEnv>): Promise<Response> {
-  await parseJson(c, secretSchema);
-  return mailDisabled();
+  const body = await parseJson(c, emailTokenSchema);
+  if (!isMailEnabled(c.env)) {
+    throw ApiError.badRequest("Email is not configured on this server");
+  }
+  const user = c.get("userRecord");
+  if (!(await verifyPasswordWithRotation(c, user, body.masterPasswordHash))) {
+    throw ApiError.badRequest("Invalid password");
+  }
+
+  const newEmail = normalizeEmail(body.newEmail);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(newEmail)) {
+    throw ApiError.badRequest("Invalid email address");
+  }
+  if (newEmail === user.email.toLowerCase()) {
+    throw ApiError.badRequest("New email must be different from the current email");
+  }
+  if (await findUserByEmail(getDb(c), newEmail)) {
+    throw ApiError.badRequest("Email already in use");
+  }
+
+  const code = randomSixDigitCode();
+  const tokenHash = await hashEmailCode(c.env.PASSWORD_PEPPER, user.uuid, code);
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  await getDb(c)
+    .prepare(
+      `UPDATE users
+          SET email_new = ?, email_new_token = ?, email_new_expires_at = ?,
+              email_new_attempts = 0, updated_at = ?
+        WHERE uuid = ?`
+    )
+    .bind(newEmail, tokenHash, expiresAt, new Date().toISOString(), user.uuid)
+    .run();
+
+  await sendEmailChangeVerificationEmail(c.env, newEmail, code);
+  return c.body(null, 204);
 }
 
 export async function changeEmail(c: Context<AppEnv>): Promise<Response> {
-  await parseJson(c, secretSchema);
-  return mailDisabled();
+  const body = await parseJson(c, changeEmailSchema);
+  const user = c.get("userRecord");
+  if (!(await verifyPasswordWithRotation(c, user, body.masterPasswordHash))) {
+    throw ApiError.badRequest("Invalid password");
+  }
+
+  const newEmail = normalizeEmail(body.newEmail);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(newEmail)) {
+    throw ApiError.badRequest("Invalid email address");
+  }
+  if (!user.email_new || !user.email_new_token || !user.email_new_expires_at) {
+    throw ApiError.badRequest("No email change pending");
+  }
+  if (normalizeEmail(user.email_new) !== newEmail) {
+    throw ApiError.badRequest("Email change mismatch");
+  }
+  if (Date.parse(user.email_new_expires_at) <= Date.now()) {
+    throw ApiError.badRequest("Verification code expired");
+  }
+  if ((user.email_new_attempts ?? 0) >= 5) {
+    throw ApiError.badRequest("Too many verification attempts");
+  }
+  if (await findUserByEmail(getDb(c), newEmail)) {
+    throw ApiError.badRequest("Email already in use");
+  }
+
+  const attemptHash = await hashEmailCode(c.env.PASSWORD_PEPPER, user.uuid, body.token.trim());
+  if (!constantTimeEqual(fromHex(user.email_new_token), fromHex(attemptHash))) {
+    await getDb(c)
+      .prepare("UPDATE users SET email_new_attempts = email_new_attempts + 1 WHERE uuid = ?")
+      .bind(user.uuid)
+      .run();
+    throw ApiError.badRequest("Invalid verification code");
+  }
+
+  const passwordHash = await hashPasswordForStorage(body.newMasterPasswordHash, c.env.PASSWORD_PEPPER);
+  const securityStamp = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const db = getDb(c);
+  await db
+    .prepare(
+      `UPDATE users
+          SET email = ?, password_hash = ?, key = ?, verified_at = ?,
+              email_new = NULL, email_new_token = NULL,
+              email_new_expires_at = NULL, email_new_attempts = 0,
+              security_stamp = ?, updated_at = ?
+        WHERE uuid = ?`
+    )
+    .bind(newEmail, passwordHash, body.key, now, securityStamp, now, user.uuid)
+    .run();
+  await revokeAllSessions(db, user.uuid);
+  return c.body(null, 204);
+}
+
+function mailDisabled(): never {
+  throw ApiError.badRequest("Email is not configured on this server");
 }
 
 export async function verifyEmail(c: Context<AppEnv>): Promise<Response> {

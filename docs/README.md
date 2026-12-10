@@ -12,9 +12,10 @@
 6. 阶段需求与验收：[requirements/](requirements/)
 7. 后续改进计划（P0–P3，草案待审）：[improvements/](improvements/)
 8. Cloudwarden Console 方案：[plans/cloudwarden-console.md](plans/cloudwarden-console.md)
-9. 测试策略与 E2E：[testing/](testing/)
-10. 部署与运维：[operations/](operations/)
-11. 威胁模型：[security/threat-model.md](security/threat-model.md)
+9. Console 响应式与账户界面改造：[plans/console-responsive-redesign.md](plans/console-responsive-redesign.md)
+10. 测试策略与 E2E：[testing/](testing/)
+11. 部署与运维：[operations/](operations/)
+12. 威胁模型：[security/threat-model.md](security/threat-model.md)
 
 ## 文档结构
 
@@ -43,6 +44,7 @@
 | P2 个人 Vault 体验 | ✅ 完成（邮件供应商为条件项） | [improvements/P2-personal-vault.md](improvements/P2-personal-vault.md) |
 | P3 文件与轻协作 | ✅ 完成（通知降级；Send 邮件 OTP 未实现） | [improvements/P3-files-collaboration.md](improvements/P3-files-collaboration.md) |
 | M5 Web Console | ✅ 生产入口（账户/安全/Send/紧急访问基础流程） | [plans/cloudwarden-console.md](plans/cloudwarden-console.md) |
+| Console 响应式改造 | ✅ 已实现（新设备登录保护暂不做） | [plans/console-responsive-redesign.md](plans/console-responsive-redesign.md) |
 
 ## 写作规范
 

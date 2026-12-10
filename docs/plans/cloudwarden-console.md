@@ -5,6 +5,8 @@
 - 目标：用 React 实现 Cloudwarden 自有 Web 控制台，替代完整 Bitwarden Web Vault
 - 技术栈：React + Vite + TypeScript + Tailwind CSS + shadcn/ui + React Router
 
+> 后续布局与账户界面调整见 [console-responsive-redesign.md](console-responsive-redesign.md)；本方案中“窄屏抽屉/侧栏”和“会话超时/锁定”的响应式描述已被替代。
+
 ---
 
 ## 1. 背景与定位

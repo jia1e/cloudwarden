@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, ShieldCheck } from "lucide-react";
-import { AppShell } from "../../../components/layout/AppShell";
-import { PageHeader } from "../../../components/common/PageHeader";
 import { Button } from "../../../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
+import { PasswordInput } from "../../../components/ui/password-input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
 import { deriveMasterPasswordHash } from "../../../lib/crypto";
@@ -96,52 +95,52 @@ export function TwoFactorPage() {
   }
 
   return (
-    <AppShell>
-      <PageHeader title={t("settings.twoFactorTitle")} description={t("settings.twoFactorDescription")} />
-      <Card className="max-w-xl">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" />{t("settings.twoFactorStatus")}: {enabled ? t("common.enabled") : t("common.disabled")}</CardTitle>
-          <CardDescription>{t("settings.twoFactorDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!key ? (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="two-factor-password">{t("settings.currentPassword")}</Label>
-                <Input id="two-factor-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={() => void (enabled ? showRecovery() : startSetup())} disabled={busy || !password}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {enabled ? t("settings.getRecoveryCode") : t("settings.setupTotp")}
-                </Button>
-              </div>
-              {recovery ? <p className="break-all rounded-md bg-muted p-3 font-mono text-sm">{recovery}</p> : null}
-              {enabled ? (
-                <Button type="button" variant="outline" onClick={() => void disable()} disabled={busy || !password}>
-                  {t("settings.disableTotp")}
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label>{t("settings.totpSecret")}</Label>
-                <p className="break-all rounded-md bg-muted p-3 font-mono text-sm">{key}</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="totp-code">{t("settings.totpCode")}</Label>
-                <Input id="totp-code" inputMode="numeric" value={token} onChange={(event) => setToken(event.target.value)} />
-              </div>
-              <Button type="button" onClick={() => void enable()} disabled={busy || token.length < 6}>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ShieldCheck className="h-5 w-5" />
+          {t("settings.twoFactorStatus")}: {enabled ? t("common.enabled") : t("common.disabled")}
+        </CardTitle>
+        <CardDescription>{t("settings.twoFactorDescription")}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!key ? (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="two-factor-password">{t("settings.currentPassword")}</Label>
+              <PasswordInput id="two-factor-password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void (enabled ? showRecovery() : startSetup())} disabled={busy || !password}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {t("settings.enableTotp")}
+                {enabled ? t("settings.getRecoveryCode") : t("settings.setupTotp")}
               </Button>
-            </>
-          )}
-          {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-        </CardContent>
-      </Card>
-    </AppShell>
+            </div>
+            {recovery ? <p className="break-all rounded-md bg-muted p-3 font-mono text-sm">{recovery}</p> : null}
+            {enabled ? (
+              <Button type="button" variant="outline" onClick={() => void disable()} disabled={busy || !password}>
+                {t("settings.disableTotp")}
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <Label>{t("settings.totpSecret")}</Label>
+              <p className="break-all rounded-md bg-muted p-3 font-mono text-sm">{key}</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="totp-code">{t("settings.totpCode")}</Label>
+              <Input id="totp-code" inputMode="numeric" autoComplete="one-time-code" value={token} onChange={(event) => setToken(event.target.value)} />
+            </div>
+            <Button type="button" onClick={() => void enable()} disabled={busy || token.length < 6}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {t("settings.enableTotp")}
+            </Button>
+          </>
+        )}
+        {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+      </CardContent>
+    </Card>
   );
 }
