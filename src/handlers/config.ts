@@ -40,6 +40,7 @@ export function getConfig(c: Context<AppEnv>): Response {
     },
     featureStates: {
       "pm-19148-innovation-archive": true,
+      "pm-27060-password-prelogin-from-sdk": false,
     },
     cloudwarden: {
       emailChangeEnabled: isMailEnabled(c.env),
