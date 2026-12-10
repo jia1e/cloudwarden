@@ -13,11 +13,10 @@ import { primaryNav } from "./nav";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "relative flex h-16 items-center px-3 text-sm transition-colors",
-    "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full",
+    "flex h-9 items-center rounded-xl px-3 text-sm transition-colors",
     isActive
-      ? "font-medium text-foreground after:bg-primary"
-      : "text-muted-foreground after:bg-transparent hover:text-foreground"
+      ? "bg-muted/60 font-medium text-foreground"
+      : "text-muted-foreground hover:bg-muted/40 hover:text-foreground"
   );
 
 export function ConsoleLayout() {
@@ -79,7 +78,7 @@ export function ConsoleLayout() {
         {t("common.skipToContent")}
       </a>
 
-      <header className="sticky top-0 z-40 border-b bg-background">
+      <header className="sticky top-0 z-40 bg-background shadow-sm">
         <div className="mx-auto flex h-14 max-w-[1120px] items-center gap-3 px-4 sm:px-6 lg:h-16 lg:px-8">
           <Link
             to="/settings/account"
@@ -121,7 +120,7 @@ export function ConsoleLayout() {
         <div
           id="mobile-nav"
           ref={panelRef}
-          className="fixed inset-x-0 top-14 z-30 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b bg-background shadow-xl lg:hidden"
+          className="fixed inset-x-0 top-14 z-30 max-h-[calc(100dvh-3.5rem)] overflow-y-auto bg-background shadow-xl lg:hidden"
         >
           <div className="mx-auto w-full max-w-[1120px] px-4 py-2 sm:px-6">
             <nav className="flex flex-col" aria-label={t("brand.name")}>
@@ -135,8 +134,8 @@ export function ConsoleLayout() {
                     cn(
                       "flex min-h-12 items-center gap-3 rounded-md px-3 text-sm transition-colors",
                       isActive
-                        ? "border-l-4 border-primary bg-secondary font-medium text-foreground"
-                        : "border-l-4 border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                        ? "bg-primary/10 font-medium text-primary"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
                     )
                   }
                 >
@@ -146,7 +145,7 @@ export function ConsoleLayout() {
               ))}
             </nav>
 
-            <div className="mt-3 border-t pt-3">
+            <div className="mt-3 rounded-xl bg-muted/40 p-2">
               {profile ? (
                 <div className="flex items-center gap-3 px-3 py-2">
                   <Avatar name={profile.name} email={profile.email} color={profile.avatarColor} size="md" />

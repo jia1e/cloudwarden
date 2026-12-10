@@ -64,22 +64,16 @@ export function LoginPage() {
     <PublicLayout>
       <div className="mx-auto w-full max-w-[420px]">
       {notice ? (
-        <div className="mb-4 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">
+        <div className="mb-4 rounded-xl bg-success/10 px-3 py-2 text-sm text-success" role="status">
           {notice}
         </div>
       ) : null}
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {auth.pendingTwoFactor ? t("public.twoFactorTitle") : t("public.loginTitle")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {auth.pendingTwoFactor ? t("public.twoFactorSubtitle") : t("public.loginSubtitle")}
-        </p>
-      </div>
 
       <Card>
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-lg">{auth.pendingTwoFactor ? t("public.twoFactorCode") : t("brand.name")}</CardTitle>
+        <CardHeader className="space-y-2">
+          <CardTitle className="text-xl">
+            {auth.pendingTwoFactor ? t("public.twoFactorTitle") : t("public.loginTitle")}
+          </CardTitle>
           <CardDescription>
             {auth.pendingTwoFactor ? t("public.twoFactorDescription") : t("public.loginDescription")}
           </CardDescription>

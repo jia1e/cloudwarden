@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "Cloudwarden",
+    "name": "cloudwarden",
     "tagline": "账户与安全控制台"
   },
   "common": {
@@ -65,7 +65,7 @@
     "twoFactorTitle": "两步验证",
     "twoFactorSubtitle": "输入验证器应用中的验证码。",
     "twoFactorCode": "验证码",
-    "twoFactorDescription": "你的账户已启用两步验证。",
+    "twoFactorDescription": "输入验证器应用中的 6 位验证码。",
     "rememberDevice": "记住此设备",
     "verify": "验证",
     "email": "邮箱",
@@ -92,7 +92,7 @@
     "emergencyAcceptDescription": "使用受邀邮箱登录后接受此紧急访问邀请。",
     "emergencyAccepted": "紧急访问邀请已接受。",
     "recoverDescription": "输入邮箱和恢复代码以移除两步登录。",
-    "loginDescription": "使用主密码登录并管理你的账户。",
+    "loginDescription": "输入主密码，访问并管理你的账户。",
     "sendEncryptedHint": "内容在浏览器端解密，服务器无法读取。"
   },
   "settings": {

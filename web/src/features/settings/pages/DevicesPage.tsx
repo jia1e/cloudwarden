@@ -49,11 +49,11 @@ export function DevicesPage() {
       <CardContent>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         {devices.length === 0 && !error ? <p className="text-sm text-muted-foreground">{t("common.empty")}</p> : null}
-        <ul className="divide-y">
+        <ul className="space-y-1">
           {devices.map((device) => {
             const current = isCurrentDevice(device);
             return (
-              <li key={device.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+              <li key={device.id} className="flex flex-col gap-2 rounded-xl px-3 py-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {device.type >= 0 && device.type <= 5 ? (

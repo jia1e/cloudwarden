@@ -80,7 +80,7 @@ export function AccountPage() {
       <PageHeader title={t("nav.account")} description={t("settings.accountDescription")} />
 
       {notice ? (
-        <div className="mb-4 rounded-md border border-success/30 bg-success/10 px-3 py-2 text-sm text-success" role="status">
+        <div className="mb-4 rounded-xl bg-success/10 px-3 py-2 text-sm text-success" role="status">
           {notice}
         </div>
       ) : null}
@@ -109,7 +109,7 @@ export function AccountPage() {
                 <div className="space-y-2">
                   <Label htmlFor="account-email">{t("settings.email")}</Label>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 sm:max-w-sm">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 sm:max-w-sm">
                       <span id="account-email" className="min-w-0 flex-1 truncate text-sm">{profile.email}</span>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${profile.emailVerified ? "bg-success/10 text-success" : "bg-amber-500/10 text-amber-600 dark:text-amber-400"}`}>
                         {profile.emailVerified ? t("settings.emailVerified") : t("settings.emailUnverified")}
@@ -135,7 +135,7 @@ export function AccountPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-destructive/25">
+        <Card className="bg-destructive/5 shadow-none">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function AccountPage() {
             </CardTitle>
             <CardDescription>{t("settings.dangerDescription")}</CardDescription>
           </CardHeader>
-          <CardContent className="divide-y p-0">
+          <CardContent className="space-y-1 p-2 sm:p-3">
             <DangerRow
               icon={ShieldCheck}
               title={t("settings.deauthorizeSessions")}
@@ -187,7 +187,7 @@ export function AccountPage() {
           navigate("/login", { replace: true, state: { notice: t("settings.deauthorizeDone") } });
         }}
       >
-        <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+        <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
           {t("settings.deauthorizeWarning")}
         </p>
       </SecretConfirmDialog>
@@ -205,7 +205,7 @@ export function AccountPage() {
           setNotice(t("settings.purgeDone"));
         }}
       >
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
           {t("settings.purgeWarning")}
         </p>
       </SecretConfirmDialog>
@@ -224,7 +224,7 @@ export function AccountPage() {
           navigate("/login", { replace: true, state: { notice: t("settings.accountDeleted") } });
         }}
       >
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
           {t("settings.deleteWarning")}
         </p>
       </SecretConfirmDialog>
@@ -246,7 +246,7 @@ function DangerRow({
   onClick: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-3 rounded-xl px-3 py-4 transition-colors hover:bg-background/60 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-4">
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-sm font-medium">
           <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

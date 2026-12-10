@@ -42,8 +42,8 @@ export function AppearancePage() {
                   onClick={() => setPreference(value)}
                   aria-pressed={selected}
                   className={cn(
-                    "flex items-center gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                    selected ? "border-primary bg-primary/5" : "hover:bg-accent"
+                    "flex items-center gap-3 rounded-xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    selected ? "bg-primary/10 text-primary" : "hover:bg-muted/60"
                   )}
                 >
                   <span className={cn("h-8 w-8 shrink-0 rounded-md border", preview)} aria-hidden="true" />
@@ -73,8 +73,8 @@ export function AppearancePage() {
                   onClick={() => void i18n.changeLanguage(option.value)}
                   aria-pressed={selected}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                    selected ? "border-primary bg-primary/5" : "hover:bg-accent"
+                    "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                    selected ? "bg-primary/10 text-primary" : "hover:bg-muted/60"
                   )}
                 >
                   <span lang={option.value}>{option.label}</span>

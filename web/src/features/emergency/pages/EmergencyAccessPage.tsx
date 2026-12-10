@@ -242,19 +242,19 @@ function EmergencyList({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="rounded-xl border bg-card text-card-foreground">
-      <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+    <section className="rounded-2xl bg-card text-card-foreground shadow-sm">
+      <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-5">
         <h2 className="flex items-center gap-2 text-base font-semibold">
           <Siren className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           {title}
         </h2>
         <span className="text-xs text-muted-foreground">{items.length}</span>
       </div>
-      <div className="p-5">
+      <div className="px-3 pb-3 pt-2">
         {items.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : null}
-        <ul className="divide-y">
+        <ul className="space-y-1">
           {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+            <li key={item.id} className="flex flex-col gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-3">
                 <Avatar name={item.name} email={item.email} size="md" />
                 <div className="min-w-0">
