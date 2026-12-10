@@ -122,12 +122,6 @@ export function ConsoleLayout() {
           id="mobile-nav"
           ref={panelRef}
           className="fixed inset-x-0 top-14 z-30 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b bg-background shadow-xl lg:hidden"
-          onBlur={(event) => {
-            const next = event.relatedTarget;
-            if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
-              setMenuOpen(false);
-            }
-          }}
         >
           <div className="mx-auto w-full max-w-[1120px] px-4 py-2 sm:px-6">
             <nav className="flex flex-col" aria-label={t("brand.name")}>
