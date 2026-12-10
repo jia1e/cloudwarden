@@ -25,7 +25,7 @@ Cloudwarden Console 是“账户与公共页面 Web 客户端”，不是密码�
 3. 移除会话超时与锁定，只保留“退出登录”；
 4. 统一危险操作、头像、邮箱修改、语言/主题/退出登录的交互；
 5. 补齐邮箱修改、取消会话授权等接口；
-6. 移动端坚持 sticky 顶栏 + body 滚动，缩放采用允许缩放但防误触的折中方案。
+6. 移动端坚持 sticky 顶栏 + body 滚动，并锁定移动端缩放比例。
 
 ### 1.1 明确不做
 
@@ -58,7 +58,7 @@ Cloudwarden Console 是“账户与公共页面 Web 客户端”，不是密码�
 | 邮箱修改 | 两步验证 + 客户端重加密 user key + 成功后注销 |
 | 密钥轮换 | 本期不做；加密密钥页只做 KDF 与说明 |
 | Send | 仅保留 `/send/:sendId/:key` 公开访问页 |
-| 缩放 | 允许双指缩放，防双击误触；输入框 16px |
+| 缩放 | 锁定移动端缩放；输入框 16px；防双击误触 |
 
 ---
 
@@ -587,13 +587,14 @@ POST /api/accounts/security-stamp
 
 ## 8. 移动端、无障碍与国际化
 
-### 8.1 缩放的折中
+### 8.1 移动端缩放
 
 ```html
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 ```
 
-- 不写 `user-scalable=no`，允许双指缩放，避免 WCAG 1.4.4 风险。
+- 按产品要求锁定移动端缩放比例（`maximum-scale=1` + `user-scalable=no`）。
+- 桌面浏览器仍可通过浏览器缩放放大页面；移动端输入框保持 16px，避免焦点缩放。
 - 按钮、标签、链接 `touch-action: manipulation`，去掉双击放大和 300ms 延迟。
 - 移动端输入框 `font-size: 16px`，防止 iOS 聚焦自动放大。
 - 安全区：顶栏 `env(safe-area-inset-top)`，页面底部与操作条 `env(safe-area-inset-bottom)`。
@@ -648,7 +649,7 @@ POST /api/accounts/security-stamp
 
 - [ ] 浅色/深色、中文/英文下无溢出、无对比度问题。
 - [ ] 键盘可完成菜单、弹窗、表单、危险操作。
-- [ ] 200% 缩放/双指放大下布局不破。
+- [ ] 锁定移动端缩放后，桌面浏览器 200% 缩放布局不破。
 - [ ] 慢网/空状态/错误状态均有反馈。
 
 ---

@@ -52,7 +52,7 @@
   },
   "public": {
     "loginTitle": "登录",
-    "loginSubtitle": "使用你的 Cloudwarden 账户。",
+    "loginSubtitle": "使用主密码登录，管理你的账户与安全设置。",
     "finishTitle": "完成账户创建",
     "verifyTitle": "验证邮箱",
     "sendTitle": "打开 Send",
@@ -63,9 +63,8 @@
     "notFoundTitle": "页面不存在",
     "notFoundDescription": "你访问的页面不存在。",
     "twoFactorTitle": "两步验证",
-    "twoFactorSubtitle": "输入验证器应用中的验证码。",
+    "twoFactorSubtitle": "输入验证器应用中的 6 位验证码。",
     "twoFactorCode": "验证码",
-    "twoFactorDescription": "输入验证器应用中的 6 位验证码。",
     "rememberDevice": "记住此设备",
     "verify": "验证",
     "email": "邮箱",
@@ -92,8 +91,8 @@
     "emergencyAcceptDescription": "使用受邀邮箱登录后接受此紧急访问邀请。",
     "emergencyAccepted": "紧急访问邀请已接受。",
     "recoverDescription": "输入邮箱和恢复代码以移除两步登录。",
-    "loginDescription": "输入主密码，访问并管理你的账户。",
-    "sendEncryptedHint": "内容在浏览器端解密，服务器无法读取。"
+    "sendEncryptedHint": "内容在浏览器端解密，服务器无法读取。",
+    "loginHeading": "欢迎回来"
   },
   "settings": {
     "account": "账户",

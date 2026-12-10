@@ -7,7 +7,7 @@ describe("public route shell", () => {
   it("renders the login shell at #/login", async () => {
     window.location.hash = "#/login";
     render(<App />);
-    expect(await screen.findByRole("heading", { name: /登录|Sign in/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /欢迎回来|Welcome back/i })).toBeInTheDocument();
   });
 
   it("keeps official hash routes reachable", async () => {

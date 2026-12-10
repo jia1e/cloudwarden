@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowRight, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { PublicLayout } from "../../../components/layout/PublicLayout";
 import { Button } from "../../../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader } from "../../../components/ui/card";
+import { Card, CardContent } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
@@ -63,6 +63,15 @@ export function LoginPage() {
   return (
     <PublicLayout>
       <div className="mx-auto w-full max-w-[420px]">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {auth.pendingTwoFactor ? t("public.twoFactorTitle") : t("public.loginHeading")}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {auth.pendingTwoFactor ? t("public.twoFactorSubtitle") : t("public.loginSubtitle")}
+        </p>
+      </div>
+
       {notice ? (
         <div className="mb-4 rounded-xl bg-success/10 px-3 py-2 text-sm text-success" role="status">
           {notice}
@@ -70,15 +79,7 @@ export function LoginPage() {
       ) : null}
 
       <Card>
-        <CardHeader className="space-y-2">
-          <h1 className="text-xl font-semibold leading-none tracking-tight">
-            {auth.pendingTwoFactor ? t("public.twoFactorTitle") : t("public.loginTitle")}
-          </h1>
-          <CardDescription>
-            {auth.pendingTwoFactor ? t("public.twoFactorDescription") : t("public.loginDescription")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-6">
           {auth.pendingTwoFactor ? (
             <form className="space-y-4" onSubmit={onTwoFactor}>
               <div className="space-y-2">

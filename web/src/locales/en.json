@@ -52,7 +52,7 @@
   },
   "public": {
     "loginTitle": "Sign in",
-    "loginSubtitle": "Use your Cloudwarden account.",
+    "loginSubtitle": "Sign in with your master password to manage your account and security.",
     "finishTitle": "Finish creating your account",
     "verifyTitle": "Verify your email",
     "sendTitle": "Open a Send",
@@ -63,9 +63,8 @@
     "notFoundTitle": "Page not found",
     "notFoundDescription": "The page you requested does not exist.",
     "twoFactorTitle": "Two-step verification",
-    "twoFactorSubtitle": "Enter the code from your authenticator app.",
+    "twoFactorSubtitle": "Enter the 6-digit code from your authenticator app.",
     "twoFactorCode": "Verification code",
-    "twoFactorDescription": "Enter the 6-digit code from your authenticator app.",
     "rememberDevice": "Remember this device",
     "verify": "Verify",
     "email": "Email",
@@ -92,8 +91,8 @@
     "emergencyAcceptDescription": "Sign in with the invited email address to accept this emergency access invitation.",
     "emergencyAccepted": "Emergency access invitation accepted.",
     "recoverDescription": "Enter your email and a recovery code to remove two-step login.",
-    "loginDescription": "Enter your master password to access and manage your account.",
-    "sendEncryptedHint": "Content is decrypted in your browser. The server cannot read it."
+    "sendEncryptedHint": "Content is decrypted in your browser. The server cannot read it.",
+    "loginHeading": "Welcome back"
   },
   "settings": {
     "account": "Account",
