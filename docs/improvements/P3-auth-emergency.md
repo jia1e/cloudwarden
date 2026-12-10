@@ -63,14 +63,14 @@ Invited(0) → Accepted(1) → Confirmed(2)
 
 ### 邮件限制
 
-Cloudwarden 当前未配置邮件供应商（沿用 P2 的禁用态）：
+Cloudwarden 支持 Resend（推荐）或 HTTP 邮件网关，二者配置任一即可：
 
-- `invite`、`reinvite` 返回 `400 {"message":"Email is not configured on this server"}`，
-  不会静默创建用户看不到的邀请。
-- 恢复通知邮件在未配置时跳过（与 Vaultwarden `if CONFIG.mail_enabled()` 一致），
-  accept/confirm/initiate/approve/reject/takeover 等已登录用户状态机仍可用。
-- 管理员可通过 `MAIL_ENABLED=true` 与 `MAIL_WEBHOOK_URL` 接入 HTTP 邮件网关；
-  未配置时所有邀请入口保持明确失败。
+- `MAIL_ENABLED=true` + `RESEND_API_KEY` + `MAIL_FROM`：邀请、恢复通知和注册/改邮箱共用 Resend。
+- `MAIL_ENABLED=true` + `MAIL_WEBHOOK_URL`：接入任意 HTTP 邮件网关（优先于 Resend）。
+- 未配置时 `invite`、`reinvite` 返回
+  `400 {"message":"Email is not configured on this server"}`，不会静默创建用户看不到的邀请。
+- 邀请邮件包含 `/#/accept-emergency?id=...&token=...` 链接；恢复通知邮件在未配置时跳过
+  （与 Vaultwarden `if CONFIG.mail_enabled()` 一致），已登录用户状态机仍可用。
 
 ### 与 Vaultwarden 请求体的兼容取舍
 

@@ -317,6 +317,15 @@ export async function reinviteEmergencyAccess(c: Context<AppEnv>): Promise<Respo
   return c.body(null, 200);
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 async function sendInviteMail(
   c: Context<AppEnv>,
   record: EmergencyAccessRecord,
@@ -331,10 +340,14 @@ async function sendInviteMail(
     grantorName: grantor.name,
     grantorEmail: grantor.email,
   });
+  const origin = new URL(c.req.url).origin;
+  const acceptUrl = `${origin}/#/accept-emergency?id=${encodeURIComponent(record.uuid)}&token=${encodeURIComponent(token)}`;
+  const grantorLabel = escapeHtml(`${grantor.name} (${grantor.email})`);
   await sendMail(c.env, {
     to: record.email,
     subject: "Cloudwarden emergency access invitation",
-    text: `${grantor.name} (${grantor.email}) invited you as an emergency contact. Accept with token: ${token}`,
+    text: `${grantor.name} (${grantor.email}) invited you as an emergency contact. Accept here: ${acceptUrl}`,
+    html: `<p>${grantorLabel} invited you as an emergency contact.</p><p><a href="${acceptUrl}">Accept the invitation</a></p>`,
   });
 }
 

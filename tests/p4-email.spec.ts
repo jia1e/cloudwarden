@@ -6,6 +6,7 @@ import {
   sendEmailChangeVerificationEmail,
   sendRegistrationVerificationEmail,
 } from "../src/services/email";
+import { isEmailConfigured, sendMail } from "../src/services/mail";
 
 const BASE_ENV = {
   JWT_SECRET: "unused",
@@ -101,5 +102,55 @@ describe("Resend email-change code", () => {
     expect(body).toMatchObject({ to: "new@example.com" });
     expect(String(body.html)).toContain("123456");
     expect(String(body.text)).toContain("123456");
+  });
+});
+
+
+describe("transactional mail adapter", () => {
+  const resendEnv = {
+    ...BASE_ENV,
+    MAIL_ENABLED: "true",
+    RESEND_API_KEY: "re_test",
+    MAIL_FROM: "Cloudwarden <noreply@example.com>",
+  } as AppBindings;
+
+  it("treats Resend configuration as configured without a webhook", () => {
+    expect(isEmailConfigured(resendEnv)).toBe(true);
+    expect(
+      isEmailConfigured({
+        ...BASE_ENV,
+        MAIL_ENABLED: "true",
+        MAIL_WEBHOOK_URL: "https://mail.example.test/send",
+      })
+    ).toBe(true);
+    expect(isEmailConfigured(BASE_ENV)).toBe(false);
+  });
+
+  it("falls back to Resend for emergency-style plain-text mail", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ id: "email_789" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await sendMail(resendEnv, {
+      to: "contact@example.com",
+      subject: "Emergency access",
+      text: "Accept the invitation",
+      html: "<p>Accept the invitation</p>",
+    });
+
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(call[0]).toBe("https://api.resend.com/emails");
+    const body = JSON.parse(String(call[1].body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      from: "Cloudwarden <noreply@example.com>",
+      to: "contact@example.com",
+      subject: "Emergency access",
+      text: "Accept the invitation",
+      html: "<p>Accept the invitation</p>",
+    });
   });
 });
