@@ -37,6 +37,15 @@ describe("P0 contract: Vaultwarden-compatible responses", () => {
       object: "profile",
     });
     expect(profile).toHaveProperty("accountKeys");
+    expect(profile).toMatchObject({
+      userDecryptionOptions: {
+        HasMasterPassword: true,
+        MasterPasswordUnlock: {
+          MasterKeyEncryptedUserKey: "encrypted-user-key",
+          Salt: account.user.email,
+        },
+      },
+    });
     expect(profile).not.toHaveProperty("Id");
 
     const sync = await readJson(await get("/api/sync", token));

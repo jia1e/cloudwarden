@@ -1,4 +1,4 @@
-import { buildAccountKeys } from "../lib/account-keys";
+import { buildAccountKeys, buildUserDecryptionOptions } from "../lib/account-keys";
 import { formatDate, formatDateRequired } from "../lib/dates";
 import type { DeviceRecord, UserRecord, UserSignatureKeyPairRecord } from "../types";
 
@@ -197,6 +197,7 @@ export function toProfileJson(
   return {
     _status: user.password_hash.length > 0 ? 1 : 0,
     accountKeys: buildAccountKeys(user, signatureKeyPair),
+    userDecryptionOptions: buildUserDecryptionOptions(user),
     id: user.uuid,
     name: user.name,
     email: user.email,
