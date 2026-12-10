@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowRight, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { PublicLayout } from "../../../components/layout/PublicLayout";
 import { Button } from "../../../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "../../../components/ui/card";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
@@ -71,9 +71,9 @@ export function LoginPage() {
 
       <Card>
         <CardHeader className="space-y-2">
-          <CardTitle className="text-xl">
+          <h1 className="text-xl font-semibold leading-none tracking-tight">
             {auth.pendingTwoFactor ? t("public.twoFactorTitle") : t("public.loginTitle")}
-          </CardTitle>
+          </h1>
           <CardDescription>
             {auth.pendingTwoFactor ? t("public.twoFactorDescription") : t("public.loginDescription")}
           </CardDescription>
