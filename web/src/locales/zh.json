@@ -250,6 +250,7 @@
     "emergencyInitiated": "恢复请求已发起。",
     "requestRecovery": "请求恢复",
     "emergencyVaultHint": "查看或接管密码库内容需要密码库客户端；本控制台仅管理紧急访问关系。",
-    "emergencyInviteDisabled": "当前服务端未配置邮件服务，暂不能发送紧急访问邀请。"
+    "emergencyInviteDisabled": "当前服务端未配置邮件服务，暂不能发送紧急访问邀请。",
+    "userKeyUnlockFailed": "无法解锁账户密钥，请确认主密码后重试。"
   }
 }

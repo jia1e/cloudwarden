@@ -87,8 +87,38 @@ export async function deriveMasterPasswordHash(
   return bytesToBase64(await pbkdf2(masterKey, encoder.encode(password), 1));
 }
 
-/** stretchedMasterKey：64 字节，前 32 加密、后 32 MAC。 */
+/** RFC 5869 HKDF-Expand；Bitwarden 的 stretchKey 使用纯 Expand，不做 Extract。 */
+async function hkdfExpandSha256(prk: Uint8Array, info: string, length: number): Promise<Uint8Array> {
+  if (prk.length < 32) throw new Error("HKDF PRK is too short");
+  const hmacKey = await crypto.subtle.importKey(
+    "raw",
+    prk as BufferSource,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const infoBytes = encoder.encode(info);
+  const blocks = Math.ceil(length / 32);
+  const okm = new Uint8Array(blocks * 32);
+  let previous = new Uint8Array(0);
+  for (let index = 0; index < blocks; index += 1) {
+    const input = concat(previous, infoBytes, new Uint8Array([index + 1]));
+    const block = new Uint8Array(await crypto.subtle.sign("HMAC", hmacKey, input as BufferSource));
+    okm.set(block, index * 32);
+    previous = block;
+  }
+  return okm.slice(0, length);
+}
+
+/** Bitwarden stretchedMasterKey：enc = HKDF-Expand(masterKey, "enc"), mac = HKDF-Expand(masterKey, "mac")。 */
 export async function deriveStretchedMasterKey(masterKey: Uint8Array): Promise<Uint8Array> {
+  const encKey = await hkdfExpandSha256(masterKey, "enc", 32);
+  const macKey = await hkdfExpandSha256(masterKey, "mac", 32);
+  return concat(encKey, macKey);
+}
+
+/** 旧版 Console 注册的账户使用一次性 64 字节 HKDF 派生；仅用于兼容读取。 */
+async function deriveLegacyStretchedMasterKey(masterKey: Uint8Array): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey("raw", masterKey as BufferSource, "HKDF", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
     { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: encoder.encode("enc") },
@@ -156,7 +186,16 @@ export async function decryptUserKey(
   kdf: Kdf
 ): Promise<Uint8Array> {
   const masterKey = await deriveMasterKey(email, password, kdf);
-  return await decryptString(encryptedUserKey, await deriveStretchedMasterKey(masterKey));
+  try {
+    return await decryptString(encryptedUserKey, await deriveStretchedMasterKey(masterKey));
+  } catch (modernError) {
+    // 兼容 2026-12 之前 Console 注册时使用的一次性 HKDF 派生。
+    try {
+      return await decryptString(encryptedUserKey, await deriveLegacyStretchedMasterKey(masterKey));
+    } catch {
+      throw modernError instanceof Error ? modernError : new Error("Encrypted string MAC verification failed");
+    }
+  }
 }
 
 /** 注册时生成 user key、RSA keypair，并按 Bitwarden 兼容格式加密。 */

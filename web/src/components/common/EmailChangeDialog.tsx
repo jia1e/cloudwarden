@@ -95,7 +95,12 @@ export function EmailChangeDialog({ open, onClose }: { open: boolean; onClose: (
     setError(null);
     try {
       const oldHash = await deriveMasterPasswordHash(auth.profile.email, password, auth.kdf);
-      const userKey = await decryptUserKey(auth.profile.key, password, auth.profile.email, auth.kdf);
+      let userKey: Uint8Array;
+      try {
+        userKey = await decryptUserKey(auth.profile.key, password, auth.profile.email, auth.kdf);
+      } catch {
+        throw new Error(t("settings.userKeyUnlockFailed"));
+      }
       const newMasterKey = await deriveMasterKey(email, password, auth.kdf);
       const newKey = await encryptUserKey(userKey, newMasterKey);
       const newMasterPasswordHash = await deriveMasterPasswordHash(email, password, auth.kdf);

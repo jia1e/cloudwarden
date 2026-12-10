@@ -250,6 +250,7 @@
     "emergencyInitiated": "Recovery request initiated.",
     "requestRecovery": "Request recovery",
     "emergencyVaultHint": "Viewing or taking over vault contents requires a vault client. This console only manages emergency-access relationships.",
-    "emergencyInviteDisabled": "Email is not configured on this server, so emergency access invitations cannot be sent."
+    "emergencyInviteDisabled": "Email is not configured on this server, so emergency access invitations cannot be sent.",
+    "userKeyUnlockFailed": "Could not unlock the account key. Check your master password and try again."
   }
 }
