@@ -5,12 +5,9 @@ import { ApiError } from "../lib/errors";
 import { parseJson } from "../lib/validation";
 import { getDb } from "../services/db";
 
-const keyIdSchema = z
-  .object({
-    userKeyId: z.string().trim().min(1).optional(),
-    user_key_id: z.string().trim().min(1).optional(),
-  })
-  .passthrough();
+const keyIdSchema = z.object({
+  userKeyId: z.string().trim().min(1),
+});
 
 /**
  * POST /api/accounts/key-management/user-key-id
@@ -25,14 +22,10 @@ export async function setUserKeyId(c: Context<AppEnv>): Promise<Response> {
   }
 
   const body = await parseJson(c, keyIdSchema);
-  const keyId = body.userKeyId ?? body.user_key_id;
-  if (!keyId) {
-    throw ApiError.badRequest("userKeyId cannot be blank");
-  }
 
   await getDb(c)
     .prepare("UPDATE users SET key_id = ?, updated_at = ? WHERE uuid = ?")
-    .bind(keyId, new Date().toISOString(), user.uuid)
+    .bind(body.userKeyId, new Date().toISOString(), user.uuid)
     .run();
 
   return c.body(null, 200);

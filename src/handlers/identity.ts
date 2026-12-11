@@ -187,8 +187,7 @@ function buildPrelogin(
   kdfType: KdfType,
   iterations: number,
   memory: number | null,
-  parallelism: number | null,
-  salt: string | null = null
+  parallelism: number | null
 ): PreloginResponse {
   return {
     kdf: kdfType,
@@ -201,7 +200,7 @@ function buildPrelogin(
       memory,
       parallelism,
     },
-    salt,
+    salt: null,
   };
 }
 
@@ -212,7 +211,7 @@ async function unknownEmailKdf(
   const digest = await hmacSha256(secret, email);
   const index = ((digest[0]! << 8) | digest[1]!) % UNKNOWN_KDF_SETTINGS.length;
   const setting = UNKNOWN_KDF_SETTINGS[index]!;
-  return buildPrelogin(setting.kdfType, setting.iterations, setting.memory, setting.parallelism, email);
+  return buildPrelogin(setting.kdfType, setting.iterations, setting.memory, setting.parallelism);
 }
 
 // ---------------------------------------------------------------------------
@@ -254,8 +253,7 @@ export async function prelogin(c: Context<AppEnv>): Promise<Response> {
       user.client_kdf_type as KdfType,
       user.client_kdf_iter,
       user.client_kdf_memory,
-      user.client_kdf_parallelism,
-      email
+      user.client_kdf_parallelism
     )
   );
 }
