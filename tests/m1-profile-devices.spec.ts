@@ -180,12 +180,59 @@ describe("devices", () => {
     expect(secondBody.data).toHaveLength(1);
     expect(secondBody.data[0]).toMatchObject({ id: sharedDeviceId, name: "macos" });
 
+    // 两个账号共享 deviceIdentifier，但设备状态必须各自隔离。
+    expect(
+      (
+        await putJson(
+          `/api/devices/identifier/${sharedDeviceId}/token`,
+          { pushToken: "first-account-push-token" },
+          firstToken
+        )
+      ).status
+    ).toBe(204);
+    expect(
+      (
+        await putJson(
+          `/api/devices/identifier/${sharedDeviceId}/token`,
+          { pushToken: "second-account-push-token" },
+          secondToken
+        )
+      ).status
+    ).toBe(204);
+
     const rows = await env.DB.prepare(
-      "SELECT uuid, user_uuid FROM devices WHERE uuid = ? ORDER BY user_uuid"
+      `SELECT d.uuid, d.user_uuid, d.push_token, u.email
+         FROM devices d
+         JOIN users u ON u.uuid = d.user_uuid
+        WHERE d.uuid = ?
+        ORDER BY u.email`
     )
       .bind(sharedDeviceId)
-      .all<{ uuid: string; user_uuid: string }>();
+      .all<{ uuid: string; user_uuid: string; push_token: string | null; email: string }>();
+
     expect(rows.results).toHaveLength(2);
+    expect(rows.results[0]).toMatchObject({
+      uuid: sharedDeviceId,
+      user_uuid: first.user.uuid,
+      email: first.user.email,
+      push_token: "first-account-push-token",
+    });
+    expect(rows.results[1]).toMatchObject({
+      uuid: sharedDeviceId,
+      user_uuid: second.user.uuid,
+      email: second.user.email,
+      push_token: "second-account-push-token",
+    });
+
+    const sessions = await env.DB.prepare(
+      "SELECT user_uuid, device_uuid FROM sessions WHERE device_uuid = ? ORDER BY user_uuid"
+    )
+      .bind(sharedDeviceId)
+      .all<{ user_uuid: string; device_uuid: string }>();
+    expect(sessions.results).toHaveLength(2);
+    expect(new Set(sessions.results.map((session) => session.user_uuid))).toEqual(
+      new Set([first.user.uuid, second.user.uuid])
+    );
   });
 
   it("updates and clears push tokens, and enforces ownership", async () => {
