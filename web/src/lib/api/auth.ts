@@ -128,6 +128,18 @@ export async function completeTwoFactor(pending: PendingTwoFactor, code: string,
   return { token, profile, kdf: pending.kdf, masterPasswordHash: pending.masterPasswordHash };
 }
 
+/** 开始普通邮箱注册；验证邮件模式下返回空对象，否则返回 finish-signup token。 */
+export async function startRegistration(input: { email: string; name?: string }): Promise<{ token?: string }> {
+  const email = input.email.trim().toLowerCase();
+  const result = await apiRequest<unknown>("/identity/accounts/register/send-verification-email", {
+    json: {
+      email,
+      ...(input.name?.trim() ? { name: input.name.trim().slice(0, 50) } : {}),
+    },
+  });
+  return typeof result === "string" && result.length > 0 ? { token: result } : {};
+}
+
 export async function registerFinish(input: {
   email: string;
   name: string;

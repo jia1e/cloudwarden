@@ -12,6 +12,7 @@ describe("GET /api/config", () => {
 
     await expect(res.json()).resolves.toMatchObject({
       object: "config",
+      settings: { disableUserRegistration: false },
       cloudwarden: { emailChangeEnabled: false },
       environment: {
         vault: "https://vault.example.com",

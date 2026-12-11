@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Loader2, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
@@ -10,6 +10,7 @@ import { PasswordInput } from "../../../components/ui/password-input";
 import { Label } from "../../../components/ui/label";
 import { useAuth } from "../../../lib/auth/AuthProvider";
 import { ApiError } from "../../../lib/api/client";
+import { getClientConfig } from "../../../lib/api/config";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -28,6 +29,21 @@ export function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signupEnabled, setSignupEnabled] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getClientConfig()
+      .then((config) => {
+        if (!cancelled) setSignupEnabled(config.settings?.disableUserRegistration !== true);
+      })
+      .catch(() => {
+        if (!cancelled) setSignupEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const queryTarget = new URLSearchParams(location.search).get("returnTo");
   const target = queryTarget ?? (location.state as { from?: string } | null)?.from ?? "/settings/account";
@@ -146,11 +162,14 @@ export function LoginPage() {
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                 {t("public.loginTitle")}
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                <Link className="underline underline-offset-4" to="/finish-signup">
-                  {t("public.haveInvite")}
-                </Link>
-              </p>
+              {signupEnabled ? (
+                <p className="text-center text-xs text-muted-foreground">
+                  {t("public.noAccount")}{" "}
+                  <Link className="underline underline-offset-4" to="/signup">
+                    {t("public.createAccount")}
+                  </Link>
+                </p>
+              ) : null}
             </form>
           )}
         </CardContent>

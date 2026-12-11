@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { FinishSignupPage } from "../features/auth/pages/FinishSignupPage";
+import { SignupPage } from "../features/auth/pages/SignupPage";
 import { VerifyEmailPage } from "../features/auth/pages/VerifyEmailPage";
 import { DeleteRecoverPage } from "../features/auth/pages/DeleteRecoverPage";
 import { RecoverTwoFactorPage } from "../features/auth/pages/RecoverTwoFactorPage";
@@ -25,6 +26,7 @@ export function AppRoutes() {
       <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<AnonymousRoute><LoginPage /></AnonymousRoute>} />
       <Route path="/two-factor" element={<AnonymousRoute><LoginPage /></AnonymousRoute>} />
+      <Route path="/signup" element={<AnonymousRoute><SignupPage /></AnonymousRoute>} />
       <Route path="/finish-signup" element={<FinishSignupPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/signup-link-expired" element={<PlaceholderPage titleKey="public.expiredTitle" />} />

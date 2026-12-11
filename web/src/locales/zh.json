@@ -69,7 +69,6 @@
     "verify": "验证",
     "email": "邮箱",
     "masterPassword": "主密码",
-    "haveInvite": "有邀请链接？",
     "invalidLinkTitle": "链接无效",
     "invalidLinkDescription": "链接缺少参数或已过期。",
     "passwordTooShort": "请至少使用 12 个字符。",
@@ -97,7 +96,19 @@
     "deleteRecoverDone": "账户及其全部数据已删除。",
     "deleteRecoverFailed": "删除链接无效或已过期。",
     "sendEncryptedHint": "内容在浏览器端解密，服务器无法读取。",
-    "loginHeading": "欢迎回来"
+    "loginHeading": "欢迎回来",
+    "noAccount": "没有账户？",
+    "alreadyHaveAccount": "已有账户？",
+    "signupTitle": "创建账户",
+    "signupSubtitle": "输入邮箱地址，我们会发送验证链接，打开后继续设置账户。",
+    "sendVerificationEmail": "发送验证邮件",
+    "signupSentTitle": "请检查邮箱",
+    "signupSentDescription": "验证链接已发送至 {{email}}，打开链接即可继续创建账户。",
+    "signupSentHint": "链接 30 分钟内有效。如果没有收到，请检查垃圾邮件文件夹。",
+    "signupClosedTitle": "注册已关闭",
+    "signupClosedDescription": "此服务器已关闭账户注册。",
+    "signupUnavailableTitle": "注册暂不可用",
+    "signupUnavailableDescription": "无法确认当前注册状态，请稍后重试。"
   },
   "settings": {
     "account": "账户",

@@ -69,7 +69,6 @@
     "verify": "Verify",
     "email": "Email",
     "masterPassword": "Master password",
-    "haveInvite": "Have an invitation?",
     "invalidLinkTitle": "Invalid link",
     "invalidLinkDescription": "This link is missing or expired.",
     "passwordTooShort": "Use at least 12 characters.",
@@ -97,7 +96,19 @@
     "deleteRecoverDone": "Your account and all of its data have been deleted.",
     "deleteRecoverFailed": "The deletion link is invalid or expired.",
     "sendEncryptedHint": "Content is decrypted in your browser. The server cannot read it.",
-    "loginHeading": "Welcome back"
+    "loginHeading": "Welcome back",
+    "noAccount": "No account?",
+    "alreadyHaveAccount": "Already have an account?",
+    "signupTitle": "Create your account",
+    "signupSubtitle": "Enter your email address. We'll send you a verification link to finish setup.",
+    "sendVerificationEmail": "Send verification email",
+    "signupSentTitle": "Check your email",
+    "signupSentDescription": "We sent a verification link to {{email}}. Open it to finish creating your account.",
+    "signupSentHint": "The link expires in 30 minutes. If you don't see it, check your spam folder.",
+    "signupClosedTitle": "Registration is closed",
+    "signupClosedDescription": "Account registration is disabled on this server.",
+    "signupUnavailableTitle": "Registration unavailable",
+    "signupUnavailableDescription": "We couldn't determine whether registration is available. Please try again."
   },
   "settings": {
     "account": "Account",
