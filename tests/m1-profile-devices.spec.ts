@@ -162,6 +162,32 @@ describe("devices", () => {
     await expect(detail.json()).resolves.toMatchObject({ id: deviceId });
   });
 
+  it("allows the same device identifier on multiple accounts", async () => {
+    const first = await createTestUser({ email: "device-shared-a@example.com" });
+    const second = await createTestUser({ email: "device-shared-b@example.com" });
+    const sharedDeviceId = "same-client-device-identifier";
+
+    const firstToken = await signIn(first.user.email, first.clientHash, sharedDeviceId);
+    const secondToken = await signIn(second.user.email, second.clientHash, sharedDeviceId);
+
+    const firstDevices = await get("/api/devices", firstToken);
+    const firstBody = (await firstDevices.json()) as { data: Array<Record<string, unknown>> };
+    expect(firstBody.data).toHaveLength(1);
+    expect(firstBody.data[0]).toMatchObject({ id: sharedDeviceId, name: "macos" });
+
+    const secondDevices = await get("/api/devices", secondToken);
+    const secondBody = (await secondDevices.json()) as { data: Array<Record<string, unknown>> };
+    expect(secondBody.data).toHaveLength(1);
+    expect(secondBody.data[0]).toMatchObject({ id: sharedDeviceId, name: "macos" });
+
+    const rows = await env.DB.prepare(
+      "SELECT uuid, user_uuid FROM devices WHERE uuid = ? ORDER BY user_uuid"
+    )
+      .bind(sharedDeviceId)
+      .all<{ uuid: string; user_uuid: string }>();
+    expect(rows.results).toHaveLength(2);
+  });
+
   it("updates and clears push tokens, and enforces ownership", async () => {
     const first = await createTestUser({ email: "device-owner@example.com" });
     const firstToken = await signIn(first.user.email, first.clientHash, "owner-device");

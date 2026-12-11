@@ -237,34 +237,23 @@ export async function upsertDevice(
   db: D1Database,
   input: { uuid: string; userUuid: string; name: string; atype: number; pushToken?: string | null }
 ): Promise<DeviceRecord> {
-  const existing = await findDeviceByUuidAndUser(db, input.uuid, input.userUuid);
   const now = new Date().toISOString();
 
-  if (existing) {
-    await db
-      .prepare(
-        `UPDATE devices
-            SET name = ?, atype = ?, push_token = COALESCE(?, push_token), updated_at = ?
-          WHERE uuid = ? AND user_uuid = ?`
-      )
-      .bind(input.name, input.atype, input.pushToken ?? null, now, input.uuid, input.userUuid)
-      .run();
-  } else {
-    const other = await db
-      .prepare("SELECT uuid FROM devices WHERE uuid = ?")
-      .bind(input.uuid)
-      .first<{ uuid: string }>();
-    if (other) {
-      throw new Error("设备标识已被其他用户占用");
-    }
-    await db
-      .prepare(
-        `INSERT INTO devices (uuid, user_uuid, name, atype, push_token, twofactor_remember, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`
-      )
-      .bind(input.uuid, input.userUuid, input.name, input.atype, input.pushToken ?? null, now, now)
-      .run();
-  }
+  // Vaultwarden 的设备主键是 (uuid, user_uuid)，不是全局 uuid。
+  // 同一个 deviceIdentifier 可以被多个账号使用，不能因为另一个账号
+  // 已注册该设备而拒绝当前账号登录。
+  await db
+    .prepare(
+      `INSERT INTO devices (uuid, user_uuid, name, atype, push_token, twofactor_remember, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+       ON CONFLICT(uuid, user_uuid) DO UPDATE SET
+         name = excluded.name,
+         atype = excluded.atype,
+         push_token = COALESCE(excluded.push_token, devices.push_token),
+         updated_at = excluded.updated_at`
+    )
+    .bind(input.uuid, input.userUuid, input.name, input.atype, input.pushToken ?? null, now, now)
+    .run();
 
   const device = await findDeviceByUuidAndUser(db, input.uuid, input.userUuid);
   if (!device) {
