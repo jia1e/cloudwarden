@@ -26,8 +26,11 @@
   // API 路径交给 Worker，其余由 Static Assets 服务。
   "assets": {
     "directory": "./web/dist",
-    "not_found_handling": "single-page-application",
+    // 控制台使用 HashRouter（/#/...），不需要路径级 SPA 兜底；
+    // 未知路径返回真实 404，避免软 404 掩盖扫描与配置错误（审计 F-09）。
+    "not_found_handling": "404-page",
     "run_worker_first": [
+      "/alive",
       "/api/*",
       "/identity/*",
       "/attachments/*",

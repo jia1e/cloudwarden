@@ -1,7 +1,7 @@
 import { Resend } from "resend";
 import type { AppBindings } from "../env";
 import { ApiError } from "../lib/errors";
-import { isMailEnabled } from "./email";
+import { isMailEnabled, publicBaseUrl } from "./email";
 
 /**
  * 事务邮件适配器。
@@ -74,7 +74,69 @@ export async function sendMail(env: AppBindings, message: MailMessage): Promise<
     ...(envValue(env, "MAIL_REPLY_TO") ? { replyTo: envValue(env, "MAIL_REPLY_TO") } : {}),
   });
   if (error) {
-    console.error("[cloudwarden] Resend 返回错误", error.message);
-    throw new ApiError(503, `Failed to send email: ${error.message}`);
+    // 不把供应商原文（可能含收件人/域名细节）返回给调用方。
+    console.error("[cloudwarden] resend delivery failed", { name: error.name ?? "unknown" });
+    throw new ApiError(503, "Email delivery failed. Please try again later.");
   }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+/** 账号相关邮件里的前端链接：与 Web Vault 的 hash 路由保持一致。 */
+function accountActionUrl(
+  env: AppBindings,
+  origin: string,
+  route: string,
+  userId: string,
+  token: string
+): string {
+  const query = new URLSearchParams({ userId, token });
+  return `${publicBaseUrl(env, origin)}/#/${route}?${query.toString()}`;
+}
+
+/** 发送当前邮箱验证链接（P2 `POST /api/accounts/verify-email`）。 */
+export async function sendEmailVerificationMail(
+  env: AppBindings,
+  origin: string,
+  to: string,
+  userId: string,
+  token: string
+): Promise<void> {
+  const link = accountActionUrl(env, origin, "verify-email", userId, token);
+  const safeLink = escapeHtml(link);
+  await sendMail(env, {
+    to,
+    subject: "验证你的 Cloudwarden 邮箱",
+    text: `请打开以下链接验证你的 Cloudwarden 邮箱：\n${link}\n\n链接 30 分钟内有效。如果这不是你的操作，请忽略此邮件。`,
+    html: `<p>请打开以下链接验证你的 Cloudwarden 邮箱：</p><p><a href="${safeLink}">验证邮箱</a></p><p>链接 30 分钟内有效。如果这不是你的操作，请忽略此邮件。</p>`,
+  });
+}
+
+/**
+ * 发送删号恢复链接（P2 `POST /api/accounts/delete-recover`）。
+ *
+ * 安全提示：该链接可直接删除账号（无需主密码），因此邮件正文明确告知风险。
+ */
+export async function sendDeleteRecoverMail(
+  env: AppBindings,
+  origin: string,
+  to: string,
+  userId: string,
+  token: string
+): Promise<void> {
+  const link = accountActionUrl(env, origin, "recover-delete", userId, token);
+  const safeLink = escapeHtml(link);
+  await sendMail(env, {
+    to,
+    subject: "Cloudwarden 账号删除确认",
+    text: `你请求删除 Cloudwarden 账号及其全部数据（不可恢复）。\n打开以下链接确认删除：\n${link}\n\n链接 30 分钟内有效。如果这不是你的操作，请忽略此邮件并立即修改主密码。`,
+    html: `<p>你请求删除 Cloudwarden 账号及其全部数据（<strong>不可恢复</strong>）。</p><p><a href="${safeLink}">确认删除账号</a></p><p>链接 30 分钟内有效。如果这不是你的操作，请忽略此邮件并立即修改主密码。</p>`,
+  });
 }

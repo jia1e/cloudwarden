@@ -10,7 +10,7 @@ import {
 import { hashPasswordForStorage, verifyPasswordHash } from "../src/lib/crypto";
 import { signAccessToken } from "../src/lib/jwt";
 import { insertUser } from "../src/services/users";
-import { get, postForm } from "./helpers/http";
+import { get, postForm, TEST_ORIGIN } from "./helpers/http";
 import { createTestUser, computeClientHash } from "./helpers/users";
 
 const e = env as unknown as Record<string, string | undefined>;
@@ -93,7 +93,8 @@ describe("P1 secret rotation", () => {
         exp: now + 600,
         sstamp: user.security_stamp,
       },
-      e.JWT_SECRET_PREVIOUS!
+      e.JWT_SECRET_PREVIOUS!,
+      `${TEST_ORIGIN}|login`
     );
     const res = await get("/api/accounts/profile", token);
     expect(res.status).toBe(200);

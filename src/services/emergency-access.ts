@@ -74,6 +74,26 @@ export function toEmergencyGranteeDetailsJson(
   };
 }
 
+/**
+ * 邀请人视角：被邀请邮箱尚未注册（grantee_uuid 仍为空）时的占位详情。
+ * 与已注册被邀请人保持同一 object 形状，避免客户端列表丢失待处理邀请。
+ */
+export function toEmergencyPendingGranteeDetailsJson(
+  record: EmergencyAccessRecord
+): Record<string, unknown> {
+  return {
+    id: record.uuid,
+    status: record.status,
+    type: record.atype,
+    waitTimeDays: record.wait_time_days,
+    granteeId: null,
+    email: record.email,
+    name: "",
+    avatarColor: null,
+    object: "emergencyAccessGranteeDetails",
+  };
+}
+
 /** 被授权人视角（granted 列表）。 */
 export function toEmergencyGrantorDetailsJson(
   record: EmergencyAccessRecord,
@@ -179,7 +199,7 @@ export async function findEmergencyAccessByGrantee(
 export async function findEmergencyAccessByGrantorAndGrantee(
   db: D1Database,
   grantorUuid: string,
-  granteeUuid: string,
+  granteeUuid: string | null,
   email: string
 ): Promise<EmergencyAccessRecord | null> {
   return await db

@@ -67,7 +67,8 @@ export async function signAccessToken(
 export async function verifyAccessToken(
   token: string,
   secret: string,
-  now: number = Math.floor(Date.now() / 1000)
+  now: number = Math.floor(Date.now() / 1000),
+  expectedIssuer?: string
 ): Promise<AccessTokenClaims | null> {
   const parts = token.split(".");
   const [headerPart, payloadPart, signaturePart] = parts;
@@ -94,6 +95,11 @@ export async function verifyAccessToken(
     return null;
   }
   if (typeof claims.nbf === "number" && claims.nbf > now + CLOCK_SKEW_SECONDS) {
+    return null;
+  }
+  // 同一 JWT_SECRET 会签发 access / register / send 等不同用途的令牌，
+  // 必须按用途校验 issuer，避免跨用途令牌被误当作 Bearer 凭据。
+  if (expectedIssuer !== undefined && claims.iss !== expectedIssuer) {
     return null;
   }
 

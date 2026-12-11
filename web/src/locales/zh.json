@@ -91,6 +91,11 @@
     "emergencyAcceptDescription": "使用受邀邮箱登录后接受此紧急访问邀请。",
     "emergencyAccepted": "紧急访问邀请已接受。",
     "recoverDescription": "输入邮箱和恢复代码以移除两步登录。",
+    "deleteRecoverTitle": "删除账户",
+    "deleteRecoverDescription": "此操作会永久删除账户及其全部数据，且无法恢复。",
+    "deleteRecoverConfirm": "确认删除账户",
+    "deleteRecoverDone": "账户及其全部数据已删除。",
+    "deleteRecoverFailed": "删除链接无效或已过期。",
     "sendEncryptedHint": "内容在浏览器端解密，服务器无法读取。",
     "loginHeading": "欢迎回来"
   },

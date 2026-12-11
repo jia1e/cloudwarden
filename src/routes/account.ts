@@ -36,6 +36,7 @@ accountRoutes.delete("/accounts", authMiddleware, deleteAccount);
 accountRoutes.post("/accounts/email-token", authMiddleware, emailToken);
 accountRoutes.post("/accounts/email", authMiddleware, changeEmail);
 accountRoutes.post("/accounts/verify-email", authMiddleware, verifyEmail);
-accountRoutes.post("/accounts/verify-email-token", authMiddleware, verifyEmailToken);
+// 邮件链接可能在未登录状态打开：token 本身即凭据，无需 Bearer。
+accountRoutes.post("/accounts/verify-email-token", verifyEmailToken);
 accountRoutes.post("/accounts/delete-recover", deleteRecover);
 accountRoutes.post("/accounts/delete-recover-token", deleteRecoverToken);

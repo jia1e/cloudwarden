@@ -61,33 +61,43 @@ export async function revokeAllSessions(db: D1Database, userId: string): Promise
     .run();
 }
 
-/** 轮换：撤销旧会话并插入新会话（D1 batch 原子执行）。 */
+/**
+ * 轮换：撤销旧会话并插入新会话。
+ *
+ * 先用条件 UPDATE 抢占旧会话（`revoked_at IS NULL`），只有真正撤销成功
+ * （`meta.changes === 1`）才插入新会话。并发 refresh 使用同一 token 时，
+ * 只有一个请求能完成轮换，其余请求返回 false 并收到 `invalid_grant`。
+ */
 export async function rotateSession(
   db: D1Database,
   oldSessionId: string,
   input: NewSessionInput
-): Promise<void> {
+): Promise<boolean> {
   const now = new Date().toISOString();
   const newId = crypto.randomUUID();
   const hash = await sha256Hex(input.refreshToken);
-  await db.batch([
-    db
-      .prepare("UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL")
-      .bind(now, oldSessionId),
-    db
-      .prepare(
-        `INSERT INTO sessions (id, user_uuid, device_uuid, refresh_token_hash, expires_at, created_at, revoked_at)
-         VALUES (?, ?, ?, ?, ?, ?, NULL)`
-      )
-      .bind(
-        newId,
-        input.userId,
-        input.deviceId,
-        hash,
-        expiresAtFromNow(REFRESH_TOKEN_TTL_SECONDS),
-        now
-      ),
-  ]);
+  const revoked = await db
+    .prepare("UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL")
+    .bind(now, oldSessionId)
+    .run();
+  if ((revoked.meta.changes ?? 0) === 0) {
+    return false;
+  }
+  await db
+    .prepare(
+      `INSERT INTO sessions (id, user_uuid, device_uuid, refresh_token_hash, expires_at, created_at, revoked_at)
+       VALUES (?, ?, ?, ?, ?, ?, NULL)`
+    )
+    .bind(
+      newId,
+      input.userId,
+      input.deviceId,
+      hash,
+      expiresAtFromNow(REFRESH_TOKEN_TTL_SECONDS),
+      now
+    )
+    .run();
+  return true;
 }
 
 export function isSessionActive(session: SessionRecord, now = new Date()): boolean {

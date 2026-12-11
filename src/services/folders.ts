@@ -68,6 +68,22 @@ export async function folderExistsForUser(
   return row !== null;
 }
 
+/** 构造文件夹 INSERT 语句；供单条创建与批量导入复用。 */
+export function insertFolderStatement(
+  db: D1Database,
+  userUuid: string,
+  name: string,
+  uuid: string,
+  now: string
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO folders (uuid, user_uuid, name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .bind(uuid, userUuid, name, now, now);
+}
+
 export async function insertFolder(
   db: D1Database,
   userUuid: string,
@@ -75,13 +91,7 @@ export async function insertFolder(
 ): Promise<FolderRecord> {
   const uuid = crypto.randomUUID();
   const now = new Date().toISOString();
-  await db
-    .prepare(
-      `INSERT INTO folders (uuid, user_uuid, name, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?)`
-    )
-    .bind(uuid, userUuid, name, now, now)
-    .run();
+  await insertFolderStatement(db, userUuid, name, uuid, now).run();
 
   return { uuid, user_uuid: userUuid, name, created_at: now, updated_at: now };
 }

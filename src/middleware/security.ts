@@ -15,6 +15,48 @@ function bodyLimitFor(path: string): number {
 }
 
 /**
+ * 无 Content-Length（chunked）时的上限校验：边读边计数，超过上限立即中断。
+ * 只有通过校验的请求才会被完整缓冲（≤ limit），避免把任意大的请求体读入内存。
+ */
+async function readBodyWithLimit(c: Context<AppEnv>, limit: number): Promise<void> {
+  const request = c.req.raw;
+  const body = request.body;
+  if (!body) {
+    return;
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value && value.byteLength > 0) {
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => undefined);
+        throw new ApiError(413, "Payload too large");
+      }
+      chunks.push(value);
+    }
+  }
+
+  const buffered = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffered.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  c.req.raw = new Request(request.url, {
+    method: request.method,
+    headers: new Headers(request.headers),
+    body: buffered,
+  });
+}
+
+/**
  * P3 文件上传端点需要放行大请求体；上限由配置决定，并额外留出 multipart 开销。
  * 未匹配的路径继续使用默认 256 KiB 限制。
  */
@@ -66,12 +108,9 @@ export async function hardeningMiddleware(
       throw new ApiError(413, "Payload too large");
     }
 
-    // 上传路径不做整包克隆（会额外占用 Workers 内存）；handler 会校验实际文件大小。
+    // 上传路径不做整包缓冲（会额外占用 Workers 内存）；handler 会校验实际文件大小。
     if (!Number.isFinite(contentLength) && uploadLimit === null) {
-      const bytes = await c.req.raw.clone().arrayBuffer();
-      if (bytes.byteLength > limit) {
-        throw new ApiError(413, "Payload too large");
-      }
+      await readBodyWithLimit(c, limit);
     }
   }
 

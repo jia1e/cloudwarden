@@ -500,9 +500,10 @@ async function resolveSendAccess(c: Context<AppEnv>): Promise<ResolvedSendAccess
   const db = getDb(c);
   const origin = originOf(c);
   const header = c.req.header("Authorization");
+  const bearer = header ? /^Bearer\s+(\S.*)$/iu.exec(header.trim()) : null;
 
-  if (header?.startsWith("Bearer ")) {
-    const token = header.slice("Bearer ".length).trim();
+  if (bearer) {
+    const token = bearer[1]!.trim();
     const claims = await verifySendToken(token, c.env.JWT_SECRET, origin);
     if (!claims || claims.sub.includes("/")) {
       throw ApiError.unauthorized("Invalid send access token");
@@ -642,6 +643,12 @@ export async function downloadSendFile(c: Context<AppEnv>): Promise<Response> {
   const db = getDb(c);
   const row = await findSendByUuid(db, sendId);
   if (!row || row.atype !== SEND_TYPE_FILE) {
+    throw ApiError.notFound();
+  }
+  // 令牌签发后 Send 可能被禁用/过期/删除：下载时必须重新校验生命周期状态。
+  // 注意：maxAccessCount 在签发令牌时已扣减，这里不能再按计数拦截，
+  // 否则刚签发的那次访问也会被拒绝。
+  if (!isSendAccessible(row)) {
     throw ApiError.notFound();
   }
   const data = sendFileData(row);

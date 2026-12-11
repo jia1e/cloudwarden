@@ -16,9 +16,11 @@ import {
   findCipherRow,
   hasCipherTypeObject,
   insertCipherRow,
+  insertCipherStatements,
   listCipherRows,
   moveCipherRows,
   purgeUserVault,
+  archiveCipherRows,
   restoreCipherRow,
   restoreCipherRows,
   serializeCipherData,
@@ -31,7 +33,7 @@ import {
 } from "../services/ciphers";
 import { getDb } from "../services/db";
 import { touchUserRevision } from "../services/users";
-import { folderExistsForUser, insertFolder } from "../services/folders";
+import { folderExistsForUser, insertFolderStatement } from "../services/folders";
 import { verifyPasswordWithRotation } from "../services/password-rotation";
 
 const cipherTypeSchema = z.number().int().min(1).max(8);
@@ -395,9 +397,7 @@ export async function archiveCiphers(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const body = await parseJson(c, batchArchiveSchema);
   const db = getDb(c);
-  for (const id of uniqueIds(body.ids)) {
-    await setCipherArchived(db, user.userId, id, true);
-  }
+  await archiveCipherRows(db, user.userId, uniqueIds(body.ids), true);
   return c.body(null, 204);
 }
 
@@ -405,9 +405,7 @@ export async function unarchiveCiphers(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const body = await parseJson(c, batchArchiveSchema);
   const db = getDb(c);
-  for (const id of uniqueIds(body.ids)) {
-    await setCipherArchived(db, user.userId, id, false);
-  }
+  await archiveCipherRows(db, user.userId, uniqueIds(body.ids), false);
   return c.body(null, 204);
 }
 
@@ -448,23 +446,93 @@ const importSchema = z
     ciphers: z.array(z.record(z.string(), z.unknown())).max(500).default([]),
     folderRelationships: z
       .array(z.object({ key: z.number().int(), value: z.number().int() }).passthrough())
+      .max(1000)
       .default([]),
   })
   .passthrough();
+
+/** 单个 D1 batch 的语句上限；导入按变长分组切块，避免撞穿子请求限制。 */
+const IMPORT_BATCH_STATEMENTS = 50;
+
+function importBatches(
+  groups: D1PreparedStatement[][]
+): D1PreparedStatement[][] {
+  const batches: D1PreparedStatement[][] = [];
+  let current: D1PreparedStatement[] = [];
+  for (const group of groups) {
+    if (current.length > 0 && current.length + group.length > IMPORT_BATCH_STATEMENTS) {
+      batches.push(current);
+      current = [];
+    }
+    current.push(...group);
+  }
+  if (current.length > 0) {
+    batches.push(current);
+  }
+  return batches;
+}
+
+type ImportCipherValues = Parameters<typeof insertCipherStatements>[2];
+
+interface ImportCipher {
+  values: Omit<ImportCipherValues, "folderId">;
+  index: number;
+}
 
 export async function importCiphers(c: Context<AppEnv>): Promise<Response> {
   const user = c.get("user");
   const db = getDb(c);
   const body = await parseJson(c, importSchema);
 
-  const folderIds: string[] = [];
+  // 第一阶段：全量校验。任何校验失败都在写入前抛错，避免"400 但已部分落库"。
+  const folderNames: string[] = [];
   for (const folder of body.folders) {
     const name = typeof folder.name === "string" ? folder.name : "";
     if (!name) {
       throw ApiError.badRequest("Folder name cannot be blank");
     }
-    const created = await insertFolder(db, user.userId, name);
-    folderIds.push(created.uuid);
+    folderNames.push(name);
+  }
+
+  const ciphers: ImportCipher[] = [];
+  for (let index = 0; index < body.ciphers.length; index += 1) {
+    const raw = body.ciphers[index]!;
+    const type = typeof raw.type === "number" ? raw.type : 1;
+    const name = typeof raw.name === "string" ? raw.name : "";
+    if (!name) {
+      throw ApiError.badRequest("Cipher name cannot be blank");
+    }
+    if (!Number.isInteger(type) || type < 1 || type > 8) {
+      throw ApiError.badRequest("Invalid cipher type");
+    }
+    ciphers.push({
+      index,
+      values: {
+        type,
+        name,
+        notes: typeof raw.notes === "string" ? raw.notes : null,
+        favorite: raw.favorite === true || raw.favorite === 1 ? 1 : 0,
+        reprompt: typeof raw.reprompt === "number" ? raw.reprompt : 0,
+        key: typeof raw.key === "string" ? raw.key : null,
+        data: serializeCipherData(raw as Parameters<typeof serializeCipherData>[0], type),
+        fields:
+          raw.fields === undefined || raw.fields === null ? null : JSON.stringify(raw.fields),
+        passwordHistory:
+          raw.passwordHistory === undefined || raw.passwordHistory === null
+            ? null
+            : JSON.stringify(raw.passwordHistory),
+      },
+    });
+  }
+
+  // 第二阶段：写入。文件夹与 cipher（含 folder 映射）按组切块批量执行。
+  const now = new Date().toISOString();
+  const folderIds: string[] = [];
+  const groups: D1PreparedStatement[][] = [];
+  for (const name of folderNames) {
+    const uuid = crypto.randomUUID();
+    folderIds.push(uuid);
+    groups.push([insertFolderStatement(db, user.userId, name, uuid, now)]);
   }
 
   const relationMap = new Map<number, string>();
@@ -475,36 +543,20 @@ export async function importCiphers(c: Context<AppEnv>): Promise<Response> {
     }
   }
 
-  for (let index = 0; index < body.ciphers.length; index += 1) {
-    const raw = body.ciphers[index]!;
-    const type = typeof raw.type === "number" ? raw.type : 1;
-    const name = typeof raw.name === "string" ? raw.name : "";
-    if (!name) {
-      throw ApiError.badRequest("Cipher name cannot be blank");
-    }
-    if (type < 1 || type > 8) {
-      throw ApiError.badRequest("Invalid cipher type");
-    }
-    const data = serializeCipherData(
-      raw as Parameters<typeof serializeCipherData>[0],
-      type
+  for (const cipher of ciphers) {
+    const folderId = relationMap.get(cipher.index) ?? null;
+    groups.push(
+      insertCipherStatements(
+        db,
+        user.userId,
+        { ...cipher.values, folderId },
+        { now }
+      ).statements
     );
-    await insertCipherRow(db, user.userId, {
-      type,
-      name,
-      notes: typeof raw.notes === "string" ? raw.notes : null,
-      favorite: raw.favorite === true || raw.favorite === 1 ? 1 : 0,
-      reprompt: typeof raw.reprompt === "number" ? raw.reprompt : 0,
-      key: typeof raw.key === "string" ? raw.key : null,
-      data,
-      fields:
-        raw.fields === undefined || raw.fields === null ? null : JSON.stringify(raw.fields),
-      passwordHistory:
-        raw.passwordHistory === undefined || raw.passwordHistory === null
-          ? null
-          : JSON.stringify(raw.passwordHistory),
-      folderId: relationMap.get(index) ?? null,
-    });
+  }
+
+  for (const batch of importBatches(groups)) {
+    await db.batch(batch);
   }
 
   await touchUserRevision(db, user.userId);

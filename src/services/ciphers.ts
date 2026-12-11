@@ -377,13 +377,18 @@ function folderCipherStatement(
     .bind(cipherUuid, folderUuid);
 }
 
-export async function insertCipherRow(
+/**
+ * 构造 cipher 的 INSERT 语句（含可选的 folder 映射）；供单条创建与批量导入复用。
+ * 返回生成的 uuid，便于调用方关联 folderRelationships。
+ */
+export function insertCipherStatements(
   db: D1Database,
   userUuid: string,
-  values: CipherCreateValues
-): Promise<CipherRow> {
-  const uuid = crypto.randomUUID();
-  const now = new Date().toISOString();
+  values: CipherCreateValues,
+  options: { uuid?: string; now?: string } = {}
+): { id: string; now: string; statements: D1PreparedStatement[] } {
+  const uuid = options.uuid ?? crypto.randomUUID();
+  const now = options.now ?? new Date().toISOString();
 
   const statements: D1PreparedStatement[] = [
     db
@@ -414,6 +419,15 @@ export async function insertCipherRow(
   if (values.folderId !== null) {
     statements.push(folderCipherStatement(db, uuid, values.folderId));
   }
+  return { id: uuid, now, statements };
+}
+
+export async function insertCipherRow(
+  db: D1Database,
+  userUuid: string,
+  values: CipherCreateValues
+): Promise<CipherRow> {
+  const { id: uuid, now, statements } = insertCipherStatements(db, userUuid, values);
   await db.batch(statements);
 
   return {
@@ -698,20 +712,61 @@ export async function setCipherArchived(
   return await findCipherRow(db, userUuid, uuid, true);
 }
 
-/** 批量恢复被软删除的 cipher。 */
+/**
+ * 批量归档/取消归档：一条 UPDATE 覆盖一组 id，避免 500 个 id 触发上千次 D1 调用。
+ * 只影响当前用户的 cipher；不存在的 id 静默跳过（与单条接口的 404 语义区分）。
+ */
+export async function archiveCipherRows(
+  db: D1Database,
+  userUuid: string,
+  ids: string[],
+  archived: boolean
+): Promise<number> {
+  if (ids.length === 0) {
+    return 0;
+  }
+  const now = new Date().toISOString();
+  let changed = 0;
+  for (const group of chunk(ids, ID_CHUNK_SIZE)) {
+    const result = await db
+      .prepare(
+        `UPDATE ciphers SET archived_at = ?, updated_at = ?
+          WHERE user_uuid = ? AND uuid IN (${placeholders(group.length)})`
+      )
+      .bind(archived ? now : null, now, userUuid, ...group)
+      .run();
+    changed += result.meta.changes ?? 0;
+  }
+  if (changed > 0) {
+    await touchUserRevision(db, userUuid);
+  }
+  return changed;
+}
+
+/** 批量恢复被软删除的 cipher（单条 UPDATE 覆盖一组 id）。 */
 export async function restoreCipherRows(
   db: D1Database,
   userUuid: string,
   ids: string[]
 ): Promise<number> {
+  if (ids.length === 0) {
+    return 0;
+  }
+  const now = new Date().toISOString();
   let restored = 0;
-  for (const id of ids) {
-    const existing = await findCipherRow(db, userUuid, id, true);
-    if (!existing || existing.deleted_at === null) {
-      continue;
-    }
-    await restoreCipherRow(db, userUuid, existing);
-    restored += 1;
+  for (const group of chunk(ids, ID_CHUNK_SIZE)) {
+    const result = await db
+      .prepare(
+        `UPDATE ciphers SET deleted_at = NULL, updated_at = ?
+          WHERE user_uuid = ? AND deleted_at IS NOT NULL
+            AND uuid IN (${placeholders(group.length)})`
+      )
+      .bind(now, userUuid, ...group)
+      .run();
+    restored += result.meta.changes ?? 0;
+  }
+  if (restored > 0) {
+    await touchUserRevision(db, userUuid);
   }
   return restored;
 }

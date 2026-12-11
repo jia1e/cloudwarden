@@ -4,6 +4,7 @@ import { base64UrlToUtf8 } from "../lib/base64";
 import { ApiError } from "../lib/errors";
 import { z } from "zod";
 import { parseJson } from "../lib/validation";
+import { enforceRateLimit, getClientIp } from "../middleware/rate-limit";
 import { getDb } from "../services/db";
 import {
   findDeviceByUuidAndUser,
@@ -51,6 +52,12 @@ export async function getKnownDevice(c: Context<AppEnv>): Promise<Response> {
 
   if (!email || !deviceId) {
     throw ApiError.badRequest("X-Request-Email and X-Device-Identifier are required");
+  }
+
+  // 未鉴权端点直接查 D1：与 prelogin 共用 per-IP 预算，避免无限流配额放大。
+  const limited = await enforceRateLimit(c, "prelogin:ip", getClientIp(c));
+  if (limited) {
+    return limited;
   }
 
   const db = getDb(c);

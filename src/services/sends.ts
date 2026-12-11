@@ -612,8 +612,8 @@ export async function verifySendToken(
   secret: string,
   origin: string
 ): Promise<{ sub: string; exp: number } | null> {
-  const claims = await verifyAccessToken(token, secret);
-  if (!claims || claims.iss !== sendTokenIssuer(origin)) {
+  const claims = await verifyAccessToken(token, secret, undefined, sendTokenIssuer(origin));
+  if (!claims) {
     return null;
   }
   return { sub: claims.sub, exp: claims.exp };

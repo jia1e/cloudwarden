@@ -25,6 +25,7 @@ import {
   toEmergencyAccessJson,
   toEmergencyGranteeDetailsJson,
   toEmergencyGrantorDetailsJson,
+  toEmergencyPendingGranteeDetailsJson,
   verifyEmergencyInviteToken,
   type EmergencyAccessRecord,
 } from "../services/emergency-access";
@@ -181,7 +182,10 @@ export async function getTrustedEmergencyAccess(c: Context<AppEnv>): Promise<Res
   for (const record of records) {
     const grantee = await resolveGrantee(db, record);
     if (!grantee) {
-      // Vaultwarden 会清理找不到用户的悬空邀请；这里同样跳过，避免泄露。
+      // 被邀请邮箱尚未注册：保留待处理邀请，但不暴露"该邮箱是否存在"。
+      if (record.email) {
+        data.push(toEmergencyPendingGranteeDetailsJson(record));
+      }
       continue;
     }
     data.push(toEmergencyGranteeDetailsJson(record, grantee));
@@ -235,6 +239,9 @@ export async function getEmergencyAccess(c: Context<AppEnv>): Promise<Response> 
   const promoted = await promoteTimedOutRecovery(db, record);
   const grantee = await resolveGrantee(db, promoted);
   if (!grantee) {
+    if (promoted.email) {
+      return c.json(toEmergencyPendingGranteeDetailsJson(promoted));
+    }
     throw ApiError.badRequest("Emergency access not valid.");
   }
   return c.json(toEmergencyGranteeDetailsJson(promoted, grantee));
@@ -261,19 +268,17 @@ export async function inviteEmergencyAccess(c: Context<AppEnv>): Promise<Respons
   // 邮件未配置：邀请无法送达，必须明确失败而不是静默创建一条用户看不到的记录。
   requireEmailConfigured(c.env);
 
+  // 与 Vaultwarden 一致：允许邀请尚未注册的邮箱。是否存在账号不影响响应，
+  // 避免已登录用户借此枚举注册邮箱。
   const grantee = await findUserByEmail(db, email);
-  if (!grantee) {
-    throw ApiError.badRequest(`Grantee user does not exist: ${email}`);
-  }
-
   const existing = await findEmergencyAccessByGrantorAndGrantee(
     db,
     user.uuid,
-    grantee.uuid,
+    grantee?.uuid ?? null,
     email
   );
   if (existing) {
-    throw ApiError.badRequest(`Grantee user already invited: ${grantee.email}`);
+    throw ApiError.badRequest("Emergency access already exists for this email.");
   }
 
   const record = await createEmergencyAccess(db, {
@@ -307,11 +312,7 @@ export async function reinviteEmergencyAccess(c: Context<AppEnv>): Promise<Respo
   }
 
   requireEmailConfigured(c.env);
-  const grantee = await findUserByEmail(db, record.email);
-  if (!grantee) {
-    throw ApiError.badRequest("Grantee user not found.");
-  }
-
+  // 邮箱可能尚未注册：仍然重发邀请，是否注册不由响应区分。
   await sendInviteMail(c, record, user);
   await touchUserRevision(db, user.uuid);
   return c.body(null, 200);

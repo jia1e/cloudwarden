@@ -199,7 +199,10 @@ export async function checkTwoFactorForLogin(
     if (!token) {
       return buildChallenge(hasRemember);
     }
-    if (device?.twofactor_remember && token === device.twofactor_remember) {
+    if (
+      device?.twofactor_remember &&
+      constantTimeEqual(encoder.encode(token), encoder.encode(device.twofactor_remember))
+    ) {
       device.twofactor_remember = null;
       await db
         .prepare("UPDATE devices SET twofactor_remember = NULL, updated_at = ? WHERE uuid = ? AND user_uuid = ?")

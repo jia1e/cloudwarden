@@ -56,6 +56,15 @@ export function registrationVerificationUrl(
 }
 
 /**
+ * 上游邮件投递失败：向客户端返回通用 503，供应商原文与收件人只留在服务端。
+ * 日志仅记录错误类别，避免把邮箱地址/供应商细节写入可观测数据。
+ */
+function mailDeliveryFailed(error: { name?: string }): never {
+  console.error("[cloudwarden] resend delivery failed", { name: error.name ?? "unknown" });
+  throw new ApiError(503, "Email delivery failed. Please try again later.");
+}
+
+/**
  * 发送注册验证邮件。Resend SDK 在 Workers fetch 上运行；失败必须让注册端点
  * 返回错误，不能静默让用户进入没有验证邮件的状态。
  */
@@ -89,7 +98,7 @@ export async function sendRegistrationVerificationEmail(
   });
 
   if (error) {
-    throw new ApiError(503, `邮件发送失败: ${error.message}`);
+    mailDeliveryFailed(error);
   }
 }
 
@@ -122,6 +131,6 @@ export async function sendEmailChangeVerificationEmail(
   });
 
   if (error) {
-    throw new ApiError(503, `邮件发送失败: ${error.message}`);
+    mailDeliveryFailed(error);
   }
 }

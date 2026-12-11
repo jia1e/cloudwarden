@@ -487,11 +487,15 @@ async function refreshLogin(
     `${new URL(c.req.url).origin}|login`
   );
   const newRefreshToken = randomToken(32);
-  await rotateSession(db, session.id, {
+  const rotated = await rotateSession(db, session.id, {
     userId: user.uuid,
     deviceId: session.device_uuid,
     refreshToken: newRefreshToken,
   });
+  if (!rotated) {
+    // 并发轮换：另一请求已消费该 refresh token，本次不得再签发会话。
+    return c.json({ error: "invalid_grant" }, 400);
+  }
 
   return c.json({
     refresh_token: newRefreshToken,
@@ -743,7 +747,12 @@ export async function registerVerificationEmailClicked(c: Context<AppEnv>): Prom
   if (!email || !token) {
     throw ApiError.badRequest("Invalid verification token");
   }
-  const claims = await verifyAccessToken(token, c.env.JWT_SECRET);
+  const claims = await verifyAccessToken(
+    token,
+    c.env.JWT_SECRET,
+    undefined,
+    `${new URL(c.req.url).origin}|register`
+  );
   if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
     throw ApiError.badRequest("Expired link. Please restart registration or try logging in. You may already have an account");
   }
@@ -771,7 +780,12 @@ export async function register(c: Context<AppEnv>): Promise<Response> {
   if (!verificationToken) {
     throw ApiError.badRequest("Registration is missing required parameters");
   }
-  const claims = await verifyAccessToken(verificationToken, c.env.JWT_SECRET);
+  const claims = await verifyAccessToken(
+    verificationToken,
+    c.env.JWT_SECRET,
+    undefined,
+    `${new URL(c.req.url).origin}|register`
+  );
   if (!claims || claims.verified !== true || normalizeEmail(String(claims.sub)) !== email) {
     throw ApiError.badRequest(
       "Expired link. Please restart registration or try logging in. You may already have an account"

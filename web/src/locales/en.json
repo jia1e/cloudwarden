@@ -91,6 +91,11 @@
     "emergencyAcceptDescription": "Sign in with the invited email address to accept this emergency access invitation.",
     "emergencyAccepted": "Emergency access invitation accepted.",
     "recoverDescription": "Enter your email and a recovery code to remove two-step login.",
+    "deleteRecoverTitle": "Delete your account",
+    "deleteRecoverDescription": "This permanently deletes your account and all of its data. This cannot be undone.",
+    "deleteRecoverConfirm": "Confirm account deletion",
+    "deleteRecoverDone": "Your account and all of its data have been deleted.",
+    "deleteRecoverFailed": "The deletion link is invalid or expired.",
     "sendEncryptedHint": "Content is decrypted in your browser. The server cannot read it.",
     "loginHeading": "Welcome back"
   },

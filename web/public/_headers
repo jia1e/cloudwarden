@@ -1,0 +1,16 @@
+# Cloudflare Workers Static Assets 安全响应头。
+# HTML 由 Assets 直接返回、不经过 Worker 的 hardeningMiddleware，
+# 因此 CSP / frame-ancestors / HSTS 必须在这里声明（审计 F-02）。
+#
+# 注意：script-src 不允许 'unsafe-inline'；index.html 的内联脚本已外置为
+# /theme-init.js 与 /viewport-guard.js。若后续新增内联脚本，本 CSP 会拦截，
+# 必须改为外部文件或补充 sha256 hash。
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
