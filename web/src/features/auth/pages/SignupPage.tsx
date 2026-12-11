@@ -137,7 +137,9 @@ export function SignupPage() {
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">{t("public.email")}</Label>
                   <div className="relative">
-                    <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                    </span>
                     <Input
                       id="signup-email"
                       name="email"

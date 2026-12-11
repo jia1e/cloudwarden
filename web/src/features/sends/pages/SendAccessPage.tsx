@@ -130,7 +130,9 @@ export function SendAccessPage() {
                 <div className="space-y-2">
                   <Label htmlFor="send-password">{t("public.sendPasswordLabel")}</Label>
                   <div className="relative">
-                    <LockKeyhole className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center">
+                      <LockKeyhole className="h-4 w-4 text-muted-foreground" />
+                    </span>
                     <Input id="send-password" type="password" autoComplete="off" className="pl-9" value={password} onChange={(event) => setPassword(event.target.value)} autoFocus />
                   </div>
                 </div>
