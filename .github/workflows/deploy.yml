@@ -87,6 +87,22 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://cloudwarden.jia1e.workers.dev"
+
           curl -fsS "$BASE/api/alive" | grep -q '"status":"ok"'
           curl -fsS "$BASE/api/config" | grep -q '"object":"config"'
           curl -fsS "$BASE/" | grep -qi '<html'
+          curl -fsS "$BASE/" | grep -q 'src="/theme-init.js"'
+
+          # F-16：/alive 由 Worker 返回 JSON，而不是静态资源兜底
+          curl -fsS "$BASE/alive" | grep -q '"status":"ok"'
+
+          # F-02：HTML 由静态资源直接返回，安全头来自 _headers
+          HEADERS="$(curl -fsS -D - -o /dev/null "$BASE/")"
+          echo "$HEADERS" | grep -qi '^content-security-policy:'
+          echo "$HEADERS" | grep -qi '^x-frame-options: DENY'
+          echo "$HEADERS" | grep -qi '^strict-transport-security:'
+          echo "$HEADERS" | grep -qi "frame-ancestors 'none'"
+
+          # F-09：未知路径返回真实 404，而不是软 200
+          STATUS="$(curl -s -o /dev/null -w '%{http_code}' "$BASE/does-not-exist")"
+          test "$STATUS" = "404"
