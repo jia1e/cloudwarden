@@ -7,6 +7,7 @@ import { parseJson } from "../lib/validation";
 import { getDb } from "../services/db";
 import {
   findSignatureKeyPair,
+  findUserById,
   insertSignatureKeyPair,
   type NewSignatureKeyPairInput,
 } from "../services/users";
@@ -74,6 +75,26 @@ function keysJson(user: UserRecord, signatureKeyPair: Awaited<ReturnType<typeof 
     accountKeys: buildAccountKeys(user, signatureKeyPair),
     object: "keys",
   };
+}
+
+/** GET /api/users/:id/public-key —— Vaultwarden 紧急访问/组织邀请使用的公钥查询。 */
+export async function getUserPublicKey(c: Context<AppEnv>): Promise<Response> {
+  const userId = c.req.param("id");
+  if (!userId) {
+    throw ApiError.notFound("User doesn't exist");
+  }
+  const user = await findUserById(getDb(c), userId);
+  if (!user) {
+    throw ApiError.notFound("User doesn't exist");
+  }
+  if (!user.public_key) {
+    throw ApiError.notFound("User has no public_key");
+  }
+  return c.json({
+    userId: user.uuid,
+    publicKey: user.public_key,
+    object: "userKey",
+  });
 }
 
 export async function getKeys(c: Context<AppEnv>): Promise<Response> {

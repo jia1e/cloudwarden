@@ -25,7 +25,7 @@ export function SecretConfirmDialog({
   description: string;
   children?: ReactNode;
   confirmLabel: string;
-  onConfirm: (masterPasswordHash: string) => Promise<void>;
+  onConfirm: (masterPasswordHash: string, masterPassword: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const auth = useAuth();
@@ -47,7 +47,7 @@ export function SecretConfirmDialog({
     setError(null);
     try {
       const hash = await deriveMasterPasswordHash(auth.profile.email, password, auth.kdf);
-      await onConfirm(hash);
+      await onConfirm(hash, password);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : err instanceof Error ? err.message : t("common.error"));
     } finally {

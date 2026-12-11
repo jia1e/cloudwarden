@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { authMiddleware } from "../middleware/auth";
 import { getProfile, getRevisionDate, updateProfile } from "../handlers/accounts";
-import { getKeys, postKeys } from "../handlers/keys";
+import { getKeys, getUserPublicKey, postKeys } from "../handlers/keys";
 import { setUserKeyId } from "../handlers/key-id";
 
 export const accountRoutes = new Hono<AppEnv>();
@@ -12,6 +12,7 @@ accountRoutes.put("/accounts/profile", authMiddleware, updateProfile);
 accountRoutes.post("/accounts/profile", authMiddleware, updateProfile);
 accountRoutes.get("/accounts/revision-date", authMiddleware, getRevisionDate);
 accountRoutes.get("/accounts/keys", authMiddleware, getKeys);
+accountRoutes.get("/users/:id/public-key", authMiddleware, getUserPublicKey);
 accountRoutes.post("/accounts/keys", authMiddleware, postKeys);
 accountRoutes.post("/accounts/key-management/user-key-id", authMiddleware, setUserKeyId);
 

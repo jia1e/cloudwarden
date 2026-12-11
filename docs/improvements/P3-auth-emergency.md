@@ -35,6 +35,7 @@
 
 ### 端点
 
+`GET /api/users/:id/public-key`（确认联系人时获取被授权人 RSA 公钥）、
 `GET /api/emergency-access/trusted`、`/granted`、`GET/PUT/POST/DELETE
 /api/emergency-access/:id`、`/invite`、`/:id/reinvite`、`/:id/accept`、
 `/:id/confirm`、`/:id/initiate`、`/:id/approve`、`/:id/reject`、`/:id/view`、
@@ -53,6 +54,9 @@ Invited(0) → Accepted(1) → Confirmed(2)
 - 等待期 1–90 天。Workers 没有长驻定时任务，读路径/访问动作会把超过等待期的
   `RecoveryInitiated` 惰性提升为 `RecoveryApproved`（等价于 Vaultwarden 的
   `emergency_request_timeout_job`）。
+- 确认联系人由 Web 控制台在客户端完成：输入主密码解密 grantor user key，
+  通过 `/api/users/:id/public-key` 获取 grantee 公钥，使用 RSA-2048/OAEP-SHA1
+  加密为 EncString type 4，再提交 `{ key }`；服务端只保存 `key_encrypted`。
 - `view` 仅对 View 类型、已批准记录返回 grantor 的 ciphers 与加密 key；
   未批准时只返回 400，不泄露任何 vault 内容。
 - `takeover` 仅对 Takeover 类型、已批准记录返回 grantor 的 KDF 参数、

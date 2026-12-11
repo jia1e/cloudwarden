@@ -233,6 +233,32 @@ export async function generateRegistrationKeys(
   };
 }
 
+/**
+ * 紧急访问确认：用被授权人的 RSA 公钥加密 grantor 的 user key。
+ * 对齐 Bitwarden EncString type 4（RSA-2048 / OAEP-SHA1）。
+ */
+export async function encryptUserKeyForPublicKey(
+  userKey: Uint8Array,
+  publicKeyBase64: string
+): Promise<string> {
+  if (userKey.length !== 64) {
+    throw new Error("User key must be 64 bytes");
+  }
+  const publicKey = await crypto.subtle.importKey(
+    "spki",
+    base64ToBytes(publicKeyBase64) as BufferSource,
+    { name: "RSA-OAEP", hash: "SHA-1" },
+    false,
+    ["encrypt"]
+  );
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "RSA-OAEP" },
+    publicKey,
+    userKey as BufferSource
+  );
+  return `4.${bytesToBase64(new Uint8Array(ciphertext))}`;
+}
+
 /** 修改主密码/KDF 时，用旧主密钥解出 user key，再用新主密钥重新加密。 */
 export async function reencryptUserKey(
   encryptedUserKey: string,

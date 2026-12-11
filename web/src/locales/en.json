@@ -266,6 +266,8 @@
     "requestRecovery": "Request recovery",
     "emergencyVaultHint": "Viewing or taking over vault contents requires a vault client. This console only manages emergency-access relationships.",
     "emergencyInviteDisabled": "Email is not configured on this server, so emergency access invitations cannot be sent.",
-    "userKeyUnlockFailed": "Could not unlock the account key. Check your master password and try again."
+    "userKeyUnlockFailed": "Could not unlock the account key. Check your master password and try again.",
+    "confirmEmergencyTitle": "Confirm emergency contact",
+    "confirmEmergencyDescription": "Enter your master password to encrypt the recovery key for {{email}}. After confirmation, they can request access after the waiting period."
   }
 }

@@ -6,6 +6,7 @@ export type EmergencyAccess = {
   status: number;
   type: number;
   waitTimeDays: number;
+  granteeId: string | null;
   email: string;
   name: string | null;
   object: "emergencyAccess";
@@ -34,8 +35,18 @@ export async function acceptEmergencyAccess(token: string, id: string): Promise<
   await apiRequest(`/api/emergency-access/${id}/accept`, { method: "POST", token, json: {} });
 }
 
-export async function confirmEmergencyAccess(token: string, id: string): Promise<void> {
-  await apiRequest(`/api/emergency-access/${id}/confirm`, { method: "POST", token, json: {} });
+export type UserPublicKey = {
+  userId: string;
+  publicKey: string;
+  object: "userKey";
+};
+
+export async function getUserPublicKey(token: string, userId: string): Promise<UserPublicKey> {
+  return await apiRequest<UserPublicKey>(`/api/users/${encodeURIComponent(userId)}/public-key`, { token });
+}
+
+export async function confirmEmergencyAccess(token: string, id: string, key: string): Promise<void> {
+  await apiRequest(`/api/emergency-access/${id}/confirm`, { method: "POST", token, json: { key } });
 }
 
 export async function approveEmergencyAccess(token: string, id: string): Promise<void> {

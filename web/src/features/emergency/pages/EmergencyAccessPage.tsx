@@ -4,6 +4,7 @@ import { Loader2, Siren } from "lucide-react";
 import { Avatar } from "../../../components/common/Avatar";
 import { PageContainer } from "../../../components/common/PageContainer";
 import { PageHeader } from "../../../components/common/PageHeader";
+import { SecretConfirmDialog } from "../../../components/common/SecretConfirmDialog";
 import { Button } from "../../../components/ui/button";
 import { Dialog } from "../../../components/ui/dialog";
 import { Input } from "../../../components/ui/input";
@@ -15,6 +16,7 @@ import {
   approveEmergencyAccess,
   confirmEmergencyAccess,
   deleteEmergencyAccess,
+  getUserPublicKey,
   initiateEmergencyAccess,
   inviteEmergencyAccess,
   listGranted,
@@ -24,6 +26,7 @@ import {
   type EmergencyAccess,
 } from "../../../lib/api/emergency";
 import { ApiError } from "../../../lib/api/client";
+import { decryptUserKey, encryptUserKeyForPublicKey } from "../../../lib/crypto";
 
 const statusKeys: Record<number, string> = {
   0: "emergencyStatusInvited",
@@ -56,6 +59,7 @@ export function EmergencyAccessPage() {
   const [waitDays, setWaitDays] = useState("7");
   const [busy, setBusy] = useState<string | null>(null);
   const [inviteEnabled, setInviteEnabled] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<EmergencyAccess | null>(null);
 
   async function refresh(token = auth.accessToken) {
     if (!token) return;
@@ -148,7 +152,7 @@ export function EmergencyAccessPage() {
               item={item}
               disabled={busy === item.id}
               onReinvite={() => void run(item.id, () => reinviteEmergencyAccess(auth.accessToken!, item.id), t("settings.emergencyReinvited"))}
-              onConfirm={() => void run(item.id, () => confirmEmergencyAccess(auth.accessToken!, item.id), t("settings.emergencyConfirmed"))}
+              onConfirm={() => setConfirmTarget(item)}
               onApprove={() => void run(item.id, () => approveEmergencyAccess(auth.accessToken!, item.id), t("settings.emergencyApproved"))}
               onReject={() => void run(item.id, () => rejectEmergencyAccess(auth.accessToken!, item.id), t("settings.emergencyRejected"))}
               onRemove={() => void run(item.id, () => deleteEmergencyAccess(auth.accessToken!, item.id), t("settings.emergencyRemoved"))}
@@ -173,6 +177,34 @@ export function EmergencyAccessPage() {
       </div>
 
       <p className="mt-4 text-xs text-muted-foreground">{t("settings.emergencyVaultHint")}</p>
+
+      <SecretConfirmDialog
+        open={confirmTarget !== null}
+        onClose={() => setConfirmTarget(null)}
+        title={t("settings.confirmEmergencyTitle")}
+        description={t("settings.confirmEmergencyDescription", { email: confirmTarget?.email ?? "" })}
+        confirmLabel={t("settings.confirmContact")}
+        onConfirm={async (_hash, masterPassword) => {
+          if (!confirmTarget || !auth.accessToken || !auth.profile?.key || !auth.kdf) {
+            throw new Error(t("common.error"));
+          }
+          if (!confirmTarget.granteeId) {
+            throw new Error(t("common.error"));
+          }
+          const userKey = await decryptUserKey(
+            auth.profile.key,
+            masterPassword,
+            auth.profile.email,
+            auth.kdf
+          );
+          const grantee = await getUserPublicKey(auth.accessToken, confirmTarget.granteeId);
+          const key = await encryptUserKeyForPublicKey(userKey, grantee.publicKey);
+          await confirmEmergencyAccess(auth.accessToken, confirmTarget.id, key);
+          setConfirmTarget(null);
+          await refresh(auth.accessToken);
+          setNotice(t("settings.emergencyConfirmed"));
+        }}
+      />
 
       <Dialog
         open={inviteOpen}

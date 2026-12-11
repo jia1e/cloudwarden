@@ -4,6 +4,7 @@ import {
   decryptUserKey,
   deriveMasterPasswordHash,
   encryptString,
+  encryptUserKeyForPublicKey,
   generateRegistrationKeys,
 } from "./crypto";
 
@@ -16,6 +17,44 @@ describe("Bitwarden compatible crypto", () => {
     const encrypted = await encryptString(plain, key);
     expect(encrypted).toMatch(/^2\.[^|]+\|[^|]+\|[^|]+$/u);
     expect(Array.from(await decryptString(encrypted, key))).toEqual(Array.from(plain));
+  });
+
+  it("encrypts a user key for an RSA public key using EncString type 4", async () => {
+    const pair = (await crypto.subtle.generateKey(
+      {
+        name: "RSA-OAEP",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["encrypt", "decrypt"]
+    )) as CryptoKeyPair;
+    const publicKey = new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey));
+    const publicKeyB64 = btoa(String.fromCharCode(...publicKey));
+    const userKey = crypto.getRandomValues(new Uint8Array(64));
+
+    const encrypted = await encryptUserKeyForPublicKey(userKey, publicKeyB64);
+    expect(encrypted).toMatch(/^4\.[A-Za-z0-9+/=]+$/u);
+
+    const privateKey = await crypto.subtle.importKey(
+      "pkcs8",
+      new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)),
+      { name: "RSA-OAEP", hash: "SHA-1" },
+      false,
+      ["decrypt"]
+    );
+    const decrypted = await crypto.subtle.decrypt(
+      { name: "RSA-OAEP" },
+      privateKey,
+      new Uint8Array(
+        Uint8Array.from(
+          atob(encrypted.slice(2)),
+          (character) => character.charCodeAt(0)
+        )
+      )
+    );
+    expect(Array.from(new Uint8Array(decrypted))).toEqual(Array.from(userKey));
   });
 
   it("creates a registration payload that can be unlocked with the same password", async () => {
