@@ -92,7 +92,6 @@ export function LoginPage() {
                   autoComplete="one-time-code"
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
-                  placeholder="000000"
                   autoFocus
                 />
               </div>
@@ -123,28 +122,24 @@ export function LoginPage() {
                     className="pl-9"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="you@example.com"
                     required
                   />
                 </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">{t("public.masterPassword")}</Label>
-                <div className="relative">
-                  <LockKeyhole className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <PasswordInput
-                    id="password"
-                    name="password"
-                    autoComplete="current-password"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="pl-9"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                  />
-                </div>
+                <PasswordInput
+                  id="password"
+                  name="password"
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  leftIcon={<LockKeyhole className="h-4 w-4" />}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                />
               </div>
               {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
               <Button className="w-full" disabled={busy}>

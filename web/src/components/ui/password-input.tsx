@@ -4,13 +4,27 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
 import { Input } from "./input";
 
-export const PasswordInput = React.forwardRef<HTMLInputElement, Omit<React.ComponentProps<"input">, "type">>(
-  ({ className, ...props }, ref) => {
+interface PasswordInputProps extends Omit<React.ComponentProps<"input">, "type"> {
+  leftIcon?: React.ReactNode;
+}
+
+export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
+  ({ className, leftIcon, ...props }, ref) => {
     const { t } = useTranslation();
     const [visible, setVisible] = React.useState(false);
     return (
       <div className="relative">
-        <Input ref={ref} type={visible ? "text" : "password"} className={cn("pr-11", className)} {...props} />
+        {leftIcon ? (
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+            {leftIcon}
+          </span>
+        ) : null}
+        <Input
+          ref={ref}
+          type={visible ? "text" : "password"}
+          className={cn("pr-11", leftIcon && "pl-9", className)}
+          {...props}
+        />
         <button
           type="button"
           onClick={() => setVisible((value) => !value)}
